@@ -6,6 +6,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: unzip -o SkyHand.zip -x ".github/*"
+      - run: |
+          F=app/src/main/java/com/hands/agent/MainActivity.kt
+          sed -i 's/48, 160, 48, 48/48, 420, 48, 48/' $F
+          sed -i 's/requestPermissions(/Toast.makeText(this@MainActivity, "تم الحفظ", Toast.LENGTH_SHORT).show(); requestPermissions(/' $F
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
