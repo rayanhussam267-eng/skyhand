@@ -5,12 +5,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: unzip -o SkyHand.zip -x ".github/*"
+        with: { fetch-depth: 0 }
       - run: |
-          F=app/src/main/java/com/hands/agent/MainActivity.kt
-          sed -i 's/48, 160, 48, 48/48, 420, 48, 48/' $F
-          sed -i 's/requestPermissions(/Toast.makeText(this@MainActivity, "تم الحفظ", Toast.LENGTH_SHORT).show(); requestPermissions(/' $F
-      - uses: actions/setup-java@v4
+          Z=$(for f in *.zip; do echo "$(git log -1 --format=%ct -- "$f")|$f"; done | sort -rn | head -1 | cut -d'|' -f2)
+          echo "Using: $Z"
+          unzip -o "$Z" -x ".github/*"
+          grep versionCode app/build.gradle
+      - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.10.2' }
