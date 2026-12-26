@@ -5,12 +5,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
-      - run: |
-          Z=$(for f in *.zip; do echo "$(git log -1 --format=%ct -- "$f")|$f"; done | sort -rn | head -1 | cut -d'|' -f2)
-          echo "Using: $Z"
-          unzip -o "$Z" -x ".github/*"
-          grep versionCode app/build.gradle
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4

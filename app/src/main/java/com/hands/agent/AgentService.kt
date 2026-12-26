@@ -43,13 +43,12 @@ class AgentService : AccessibilityService() {
   @Volatile private var job: Thread? = null
   @Volatile private var live = false
   @Volatile private var voice: Thread? = null
-  private var misses = 0
-  private var waking = false
-  private var listening = false
-  private val watchdog: Runnable = Runnable { if (listening) { if (live && ++misses < 40) { rec?.destroy(); rec = null; again() } else endListening("ما سمعتك، اكبس كمان مرة") } }
   private fun endListening(message: String?) {
-    listening = false; live = false; ear?.interrupt(); ear = null; stopForeground(STOP_FOREGROUND_REMOVE); ui.removeCallbacks(watchdog); rec?.destroy(); rec = null
+    live = false; closeEar()
     mode(false); if (message != null) show(message); idle()
+  }
+  private fun closeEar() {
+    ear?.interrupt(); ear = null; rec?.destroy(); rec = null; stopForeground(STOP_FOREGROUND_REMOVE)
   }
   private var pointer: TextView? = null
   private var pointerLp: WindowManager.LayoutParams? = null
@@ -82,7 +81,7 @@ class AgentService : AccessibilityService() {
     input = EditText(this).apply { hint = "اكتب طلبك..."; setTextColor(Color.WHITE); setHintTextColor(0xBBFFFFFF.toInt()); isSingleLine = true
       imeOptions = EditorInfo.IME_ACTION_SEND; visibility = View.GONE; layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
       setOnEditorActionListener { _, _, _ -> val t = text.toString().trim(); setText(""); typing(false); if (t.isNotEmpty()) start(t); true } }
-    mic = icon("✦") { if (live || listening || job != null) stop() else { live = true; misses = 0; typing(false); listen() } }
+    mic = icon("✦") { if (live || job != null) stop() else { live = true; typing(false); listen() } }
     orb = Orb(this)
     bar.addView(orb, LinearLayout.LayoutParams(dp(30), dp(30))); bar.addView(mic); bar.addView(status); bar.addView(input); bar.addView(icon("⌨️") { typing(input.visibility != View.VISIBLE) })
     lp = WindowManager.LayoutParams(dp(220), -2, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
@@ -157,11 +156,11 @@ class AgentService : AccessibilityService() {
   }
   private var gradient: android.graphics.drawable.Drawable? = null
   private fun style() { lp.width = dp(300); wm.updateViewLayout(bar, lp) }
-  override fun onDestroy() { job?.interrupt(); voice?.interrupt(); rec?.destroy(); tts.shutdown(); glow.cancel(); super.onDestroy() }
+  override fun onDestroy() { job?.interrupt(); voice?.interrupt(); ear?.interrupt(); rec?.destroy(); tts.shutdown(); glow.cancel(); super.onDestroy() }
 
   private val on get() = prefs.getBoolean("on", true)
   private fun power() {
-    if (!on) { live = false; listening = false; ui.removeCallbacks(watchdog); job?.interrupt(); job = null; voice?.interrupt(); tts.stop(); rec?.destroy(); rec = null; typing(false); mode(false) }
+    if (!on) { live = false; closeEar(); job?.interrupt(); job = null; voice?.interrupt(); tts.stop(); typing(false); mode(false) }
     bar.visibility = View.GONE; pointer?.visibility = if (on) View.VISIBLE else View.GONE
   }
 
@@ -173,12 +172,10 @@ class AgentService : AccessibilityService() {
   private fun woke(t: String) {
     val n = plain(myName); val h = plain(t); val i = h.indexOf(n)
     if (i < 0) { idle(); return }
-    live = true; misses = 0; mode(true)
+    live = true; startEar()
     val rest = t.substring((i + n.length).coerceAtMost(t.length)).trim()
     if (rest.isNotEmpty()) { start(rest); return }
     say("أنا معك، تفضل")
-    val v = voice
-    Thread { v?.join(); again() }.start()
   }
 
   private fun typing(on: Boolean) {
@@ -192,10 +189,10 @@ class AgentService : AccessibilityService() {
   }
   private fun flag(f: Int, on: Boolean) { lp.flags = if (on) lp.flags or f else lp.flags and f.inv(); wm.updateViewLayout(bar, lp) }
   private fun show(s: String) = ui.post { status.text = s; card(s) }
-  private fun mode(busy: Boolean) { if (!busy && away) { away = false; glide(homeX, homeY) }; orb.busy = busy; mic.text = if (busy) "■" else "✦"; (pointer as? Cursor)?.busy = busy; glow.duration = if (busy) 2500L else 8000L }
+  private fun mode(busy: Boolean) { if (!busy && away) { away = false; glide(homeX, homeY) }; orb.busy = busy; mic.text = if (busy || live) "■" else "✦"; (pointer as? Cursor)?.busy = busy; glow.duration = if (busy) 2500L else 8000L }
   override fun onAccessibilityEvent(e: AccessibilityEvent?) {}
   override fun onInterrupt() = stop()
-  private fun stop() { live = false; listening = false; ear?.interrupt(); ear = null; stopForeground(STOP_FOREGROUND_REMOVE); ui.removeCallbacks(watchdog); ui.removeCallbacks(restart); rec?.cancel(); job?.interrupt(); job = null; voice?.interrupt(); tts.stop(); mode(false); show("وقفت 👌"); idle() }
+  private fun stop() { live = false; closeEar(); job?.interrupt(); job = null; voice?.interrupt(); tts.stop(); mode(false); show("وقفت 👌"); idle() }
   private fun say(s: String) {
     show(s); voice?.interrupt(); tts.stop()
     if (prefs.getBoolean("mute", false)) return
@@ -224,12 +221,6 @@ class AgentService : AccessibilityService() {
     } finally { track?.release() }
   }
 
-  private fun again() {
-    rec?.destroy(); rec = null; listening = false; ui.removeCallbacks(watchdog); mode(false)
-    ui.removeCallbacks(restart); ui.postDelayed(restart, 200)
-  }
-  private val restart: Runnable = Runnable { if (live && job == null && !listening) listen() }
-
   private fun micOn() {
     try {
       val nm = getSystemService(android.app.NotificationManager::class.java)
@@ -241,42 +232,53 @@ class AgentService : AccessibilityService() {
 
   @Volatile private var ear: Thread? = null
 
-  private fun record(): ByteArray? {
+  // One microphone stays open for the whole session. Each sentence is cut out of the
+  // stream and transcribed on a second thread, so recording never waits or restarts.
+  private fun hear(sentence: (ByteArray) -> Unit) {
     val rate = 16000
-    val mic = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT,
-      maxOf(AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT), 6400))
+    val recorder = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT,
+      maxOf(AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT), 32000))
     try {
-      mic.startRecording()
+      if (recorder.state != AudioRecord.STATE_INITIALIZED) error("المايك مش جاهز")
+      recorder.startRecording()
       val chunk = ShortArray(1600)
       val before = ArrayDeque<ByteArray>()
       val out = ByteArrayOutputStream()
-      var noise = 300.0; var speaking = false; var quiet = 0; var chunks = 0
-      while (!Thread.currentThread().isInterrupted && chunks++ < 600) {
-        val n = mic.read(chunk, 0, chunk.size)
-        if (n <= 0) return null
+      var noise = 200.0; var speaking = false; var quiet = 0; var loudChunks = 0
+      fun reset() { before.clear(); out.reset(); speaking = false; quiet = 0; loudChunks = 0 }
+      while (!Thread.currentThread().isInterrupted && live) {
+        val n = recorder.read(chunk, 0, chunk.size)
+        if (n <= 0) error("المايك وقف ($n)")
+        if (voice?.isAlive == true) { reset(); continue } // don't hear our own voice
         var sum = 0.0
         for (i in 0 until n) sum += chunk[i].toDouble() * chunk[i]
         val level = Math.sqrt(sum / n)
+        ui.post { orb.level = (level / 300).toFloat().coerceIn(0f, 10f) }
         val bytes = java.nio.ByteBuffer.allocate(n * 2).order(java.nio.ByteOrder.LITTLE_ENDIAN)
         for (i in 0 until n) bytes.putShort(chunk[i])
-        val loud = level > maxOf(noise * 2.5, 500.0)
+        val loud = level > maxOf(noise * 2.2, 250.0)
         if (!speaking) {
           before.addLast(bytes.array()); if (before.size > 4) before.removeFirst()
-          if (loud) { speaking = true; before.forEach { out.write(it) } } else noise = noise * 0.9 + level * 0.1
+          if (loud) { speaking = true; loudChunks = 1; before.forEach { out.write(it) } }
+          else noise = if (level < noise) level else noise * 0.95 + level * 0.05
         } else {
           out.write(bytes.array())
-          quiet = if (loud) 0 else quiet + 1
-          if (quiet >= 8 || out.size() > rate * 2 * 15) break
+          if (loud) { loudChunks++; quiet = 0 } else quiet++
+          val tooLong = out.size() > rate * 2 * 15
+          if (quiet >= 8 || tooLong) {
+            if (tooLong) noise = level // constant noise: learn the new floor
+            if (loudChunks >= 3) sentence(wav(out.toByteArray(), rate))
+            reset()
+          }
         }
       }
-      if (!speaking) return null
-      val pcm = out.toByteArray()
-      val wav = java.nio.ByteBuffer.allocate(44 + pcm.size).order(java.nio.ByteOrder.LITTLE_ENDIAN)
-      wav.put("RIFF".toByteArray()).putInt(36 + pcm.size).put("WAVEfmt ".toByteArray()).putInt(16).putShort(1).putShort(1)
-        .putInt(rate).putInt(rate * 2).putShort(2).putShort(16).put("data".toByteArray()).putInt(pcm.size).put(pcm)
-      return wav.array()
-    } finally { mic.release() }
+    } finally { recorder.release() }
   }
+
+  private fun wav(pcm: ByteArray, rate: Int): ByteArray =
+    java.nio.ByteBuffer.allocate(44 + pcm.size).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+      .put("RIFF".toByteArray()).putInt(36 + pcm.size).put("WAVEfmt ".toByteArray()).putInt(16).putShort(1).putShort(1)
+      .putInt(rate).putInt(rate * 2).putShort(2).putShort(16).put("data".toByteArray()).putInt(pcm.size).put(pcm).array()
 
   private fun transcribe(wav: ByteArray): String {
     val parts = JSONArray()
@@ -288,72 +290,65 @@ class AgentService : AccessibilityService() {
   }
 
   private fun startEar() {
-    ear?.interrupt()
-    micOn(); listening = true; mode(true)
-    if (misses == 0) show("عم بسمعك... 👂")
+    if (ear?.isAlive == true) return
+    rec?.destroy(); rec = null
+    micOn(); mode(true); show("عم بسمعك... 👂")
     ear = Thread {
       val me = Thread.currentThread()
+      val worker = Executors.newSingleThreadExecutor()
       try {
-        val wav = record()
-        if (wav != null && !me.isInterrupted) show("لحظة... 💭")
-        val words = if (wav == null || me.isInterrupted) "" else transcribe(wav)
-        ui.post { if (ear === me) heard(words) }
-      } catch (e: InterruptedException) {
-      } catch (e: Exception) { ui.post { if (ear === me) endListening("خطأ بالسمع: ${e.message}") } }
+        hear { audio ->
+          worker.execute {
+            try {
+              val words = transcribe(audio)
+              ui.post { if (ear === me) heard(words) }
+            } catch (e: InterruptedException) {
+            } catch (e: Exception) { ui.post { if (ear === me) show("خطأ بالسمع: ${e.message}") } }
+          }
+        }
+      } catch (e: Exception) { ui.post { if (ear === me) endListening("خطأ بالمايك: ${e.message}") }
+      } finally { worker.shutdownNow() }
     }.also { it.start() }
   }
 
   private fun heard(words: String) {
-    ear = null; listening = false; mode(false)
-    val t = words.trim().trimEnd('.', '،', '؟', '!')
-    if (t.isEmpty()) { if (live && ++misses < 10) again() else endListening("وقفت السمع، اكبسني لما تحتاجني"); return }
-    misses = 0
+    var t = words.trim().trimEnd('.', '،', '؟', '!')
+    if (t.isEmpty()) return
+    val named = plain(t).contains(plain(myName))
+    if (named) t = plain(t).replace(plain(myName), "").trim(' ', '.', '،', '؟', '!')
     if (t in listOf("وقف", "خلص", "بس", "اسكت")) { stop(); return }
-    start(t)
+    // While working, or while a video or song is playing, only react when called by name.
+    val busy = job != null || getSystemService(AudioManager::class.java).isMusicActive
+    if (busy && !named) return
+    if (t.isNotEmpty()) start(t)
   }
 
   private fun listen(wake: Boolean = false) {
-    waking = wake
     if (!on) return
     if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
       live = false; say("افتح التطبيق واكبس حفظ واسمح بالمايك"); return
     }
-    if (!wake) { rec?.destroy(); rec = null; startEar(); return }
+    if (!wake) { startEar(); return }
     rec?.destroy()
     rec = SpeechRecognizer.createSpeechRecognizer(this).apply {
       setRecognitionListener(object : RecognitionListener {
         override fun onResults(r: Bundle) {
           val t = r.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
-          listening = false; ui.removeCallbacks(watchdog)
-          if (t == null) { if (waking) idle() else if (live && ++misses < 40) again() else endListening("ما سمعتك"); return }
-          if (!waking) mode(false)
-          if (waking) { woke(t); return }
-          misses = 0
-          if (t.trim() in listOf("وقف", "خلص", "بس", "اسكت")) { stop(); return }
-          start(t)
+          if (t == null) idle() else woke(t)
         }
-        override fun onError(e: Int) {
-          listening = false; ui.removeCallbacks(watchdog)
-          if (waking) { idle(); return }
-          if (live && e != 9 && ++misses < 40) { if (e != 6 && e != 7) show("بعيد السمع (خطأ $e)"); again(); return }
-          endListening("اكبسني لما تحتاجني ($e)")
-        }
-        override fun onReadyForSpeech(p: Bundle?) { if (waking) return; mode(true); tts.stop(); if (misses == 0) show("عم بسمعك... 👂") }
+        override fun onError(e: Int) { idle() }
+        override fun onReadyForSpeech(p: Bundle?) {}
         override fun onBeginningOfSpeech() {}
-        override fun onRmsChanged(v: Float) { orb.level = v.coerceIn(0f, 10f); val k = 1f + v.coerceIn(0f, 10f) / 100f; mic.scaleX = k * k; mic.scaleY = k * k }
+        override fun onRmsChanged(v: Float) {}
         override fun onBufferReceived(b: ByteArray?) {}
         override fun onEndOfSpeech() {}
-        override fun onPartialResults(p: Bundle?) { if (!waking) if (!waking) { ui.removeCallbacks(watchdog); ui.postDelayed(watchdog, 8000) }
-          if (!waking) p?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.let { show(it) } }
+        override fun onPartialResults(p: Bundle?) {}
         override fun onEvent(t: Int, p: Bundle?) {}
       })
       micOn()
-      listening = true
-      if (!wake) { ui.removeCallbacks(watchdog); ui.postDelayed(watchdog, 8000) }
       startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
         .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-        .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar").putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-        .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 700L))
+        .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar"))
     }
   }
 
@@ -366,10 +361,10 @@ class AgentService : AccessibilityService() {
         try { if (!external(task)) {
           val known = info(task)
           if (known != null) say(known) else if (quick(task)) say("تمام") else run(task)
-        } } catch (e: Exception) { if (e is InterruptedException) throw e; live = false; say("خطأ: ${e.message}") }
+        } } catch (e: Exception) { if (e is InterruptedException) throw e; say("خطأ: ${e.message}") }
         voice?.join(20000)
       } catch (e: InterruptedException) {}
-      ui.post { if (job == Thread.currentThread()) { job = null; mode(false); if (live) { misses = 0; again() } else idle() } }
+      ui.post { if (job == Thread.currentThread()) { job = null; mode(false); if (live) startEar() else idle() } }
     }.also { it.start() }
   }
 
