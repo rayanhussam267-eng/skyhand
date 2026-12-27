@@ -1,5 +1,5 @@
 """SkyHand desktop: a home screen with a living orb, a mic button and a text box."""
-import json, math, os, queue, threading
+import json, math, os, queue, sys, threading
 import tkinter as tk
 from tkinter import messagebox, simpledialog
 
@@ -167,5 +167,10 @@ class App:
 
 if __name__ == "__main__":
     root = tk.Tk()
+    try:
+        base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+        root.iconbitmap(os.path.join(base, "icon.ico"))
+    except tk.TclError:
+        pass
     App(root)
     root.mainloop()

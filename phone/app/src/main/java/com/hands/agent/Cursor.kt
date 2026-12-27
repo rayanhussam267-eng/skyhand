@@ -17,25 +17,26 @@ class Cursor(c: Context) : TextView(c) {
     val cx = 26 * u; val cy = 26 * u
     val pulse = 1f + sin(t * if (busy) 7f else 2.5f) * 0.07f
     p.style = Paint.Style.FILL
-    p.shader = RadialGradient(cx, cy, 26 * u, 0x773B9CFF, 0x003B9CFF, Shader.TileMode.CLAMP)
+    p.shader = RadialGradient(cx, cy, 26 * u, intArrayOf(0x9A8A7CFF.toInt(), 0x4D4FD8FF, 0x004D8FF), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
     g.drawCircle(cx, cy, 26 * u * pulse, p)
     p.shader = null
-    p.style = Paint.Style.STROKE; p.strokeWidth = 1.6f * u; p.strokeCap = Paint.Cap.ROUND; p.color = 0xFFBFE3FF.toInt()
+    p.style = Paint.Style.STROKE; p.strokeWidth = 1.8f * u; p.strokeCap = Paint.Cap.ROUND
+    p.shader = SweepGradient(cx, cy, intArrayOf(0xFF8A7CFF.toInt(), 0xFF4FD8FF.toInt(), 0xFFFF9AC6.toInt(), 0xFF8A7CFF.toInt()), null)
     val ring = RectF(cx - 22 * u, cy - 22 * u, cx + 22 * u, cy + 22 * u)
     val turn = t * (if (busy) 420f else 120f) % 360f
     g.drawArc(ring, turn, if (busy) 110f else 55f, false, p)
     g.drawArc(ring, turn + 180f, if (busy) 110f else 55f, false, p)
-    p.style = Paint.Style.FILL
+    p.shader = null; p.style = Paint.Style.FILL
     for (i in 0..2) {
       val a = -t * (if (busy) 8f else 3f) + i * 2.094f
       g.drawCircle(cx + cos(a) * 22 * u, cy + sin(a) * 22 * u, 1.7f * u, p)
     }
     val arrow = Path().apply { moveTo(8 * u, 6 * u); lineTo(45 * u, 21 * u); lineTo(29 * u, 29 * u); lineTo(22 * u, 45 * u); close() }
     p.pathEffect = CornerPathEffect(7 * u)
-    p.shader = LinearGradient(8 * u, 6 * u, 36 * u, 40 * u, Color.WHITE, 0xFF9AD4FF.toInt(), Shader.TileMode.CLAMP)
+    p.shader = LinearGradient(8 * u, 6 * u, 36 * u, 40 * u, Color.WHITE, 0xFFB8A9FF.toInt(), Shader.TileMode.CLAMP)
     g.drawPath(arrow, p)
     p.shader = null
-    p.style = Paint.Style.STROKE; p.strokeWidth = 2f * u; p.color = 0xFF0B1A2B.toInt()
+    p.style = Paint.Style.STROKE; p.strokeWidth = 2f * u; p.color = 0xFF0B1A2B.toInt(); p.shader = null
     g.drawPath(arrow, p)
     p.pathEffect = null
     // cute face

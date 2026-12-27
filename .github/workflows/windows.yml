@@ -13,7 +13,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.11" }
       - run: pip install -r computer/requirements.txt pyinstaller
-      - run: pyinstaller --onefile --windowed --name SkyHand-Computer computer/main.py
+      - run: pyinstaller --onefile --windowed --name SkyHand-Computer --icon computer/icon.ico --add-data "computer/icon.ico;." computer/main.py
       - name: Publish to computer-exe branch
         shell: bash
         run: |
