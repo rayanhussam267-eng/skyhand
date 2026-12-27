@@ -9,6 +9,8 @@ seed() { adb push "phone/ci/$1.xml" "/data/local/tmp/$1.xml"; adb shell "run-as 
 adb install -r out/SkyHand-Phone.apk
 adb shell pm grant $PKG android.permission.RECORD_AUDIO
 adb logcat -c
+adb shell settings put global hide_error_dialogs 1
+sleep 20
 seed p
 adb shell am start -W -n $PKG/.MainActivity; snap 1-home 6
 adb shell am start -W -n $PKG/.ChatActivity; snap 2-chat-new
