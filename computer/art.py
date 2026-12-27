@@ -1,4 +1,4 @@
-"""Draws SkyHand's pointer and speech bubble with Pillow (same character as the phone app).
+"""Draws SkyHand's pointer, speech bubble and app icon with Pillow (same character as the phone app).
 No Windows code here, so it can be checked on any machine."""
 import math
 from functools import lru_cache
@@ -6,19 +6,13 @@ from functools import lru_cache
 from PIL import Image, ImageDraw, ImageFilter
 
 VIEW, PAD = 72, 10          # canvas size and margin, in the phone drawing's units
-INK = (11, 26, 43, 255)
-STOPS = [(138, 124, 255), (79, 216, 255), (255, 154, 198), (138, 124, 255)]
+INK = (28, 19, 17, 255)
+SHADE, WHITE = (35, 22, 16), (255, 255, 255, 255)
 SS = 4                      # supersampling
 
 
 def _mix(a, b, k):
     return tuple(int(a[i] + (b[i] - a[i]) * k) for i in range(len(a)))
-
-
-def _sweep(k):
-    k = (k % 1.0) * (len(STOPS) - 1)
-    i = min(int(k), len(STOPS) - 2)
-    return _mix(STOPS[i], STOPS[i + 1], k - i)
 
 
 def _rounded(points, r, steps=10):
@@ -47,36 +41,33 @@ def _down(im, size):
 
 @lru_cache(maxsize=64)
 def _glow(size, strength):
+    """A soft shadow ring, so the white rings show up on white windows too."""
     big = Image.new("RGBA", (size, size))
     u = size / VIEW
     c = (26 + PAD) * u
     d = ImageDraw.Draw(big)
-    rmax = 30 * u * (0.82 + 0.03 * strength)
-    for i in range(24, 0, -1):
-        k = i / 24
-        r = rmax * k
-        color = _mix((138, 124, 255), (79, 216, 255), k)
-        alpha = int(150 * (1 - k) ** 0.8) + 2
-        d.ellipse((c - r, c - r, c + r, c + r), fill=color + (alpha,))
-    return big.filter(ImageFilter.GaussianBlur(u * 1.5))
+    d.ellipse((c - 23 * u, c - 23 * u, c + 23 * u, c + 23 * u), outline=SHADE + (28 + 5 * strength,),
+              width=max(1, int((4 + strength * 0.5) * u)))
+    return big.filter(ImageFilter.GaussianBlur(u * 2))
 
 
 @lru_cache(maxsize=8)
 def _ring(size, sweep, dim):
-    """Two arcs and three dots, drawn at double size so rotation stays smooth."""
+    """Two white arcs with a dark edge, drawn at double size so rotation stays smooth."""
     s = size * 2 * 2
     u = s / VIEW
     c = (26 + PAD) * u
     im = Image.new("RGBA", (s, s))
     d = ImageDraw.Draw(im)
-    box = (c - 23 * u, c - 23 * u, c + 23 * u, c + 23 * u)
-    for start in (0, 180):
-        for a in range(0, sweep, 3):
-            color = _sweep((start + a) / 360)
-            d.arc(box, start + a, start + a + 4, fill=color + (90 if dim else 255,), width=int(2 * u))
-        for end in (start, start + sweep):   # round caps
-            x, y = c + math.cos(math.radians(end)) * 22 * u, c + math.sin(math.radians(end)) * 22 * u
-            d.ellipse((x - u, y - u, x + u, y + u), fill=_sweep(end / 360) + (90 if dim else 255,))
+    for width, color in ((3.8, SHADE + (90 if dim else 150,)), (1.9, (255, 255, 255, 150 if dim else 255))):
+        radius = 22 + width / 2
+        box = (c - radius * u, c - radius * u, c + radius * u, c + radius * u)
+        for start in (0, 180):
+            d.arc(box, start, start + sweep, fill=color, width=int(width * u))
+            for end in (start, start + sweep):   # round caps
+                x, y = c + math.cos(math.radians(end)) * 22 * u, c + math.sin(math.radians(end)) * 22 * u
+                r = width * u / 2
+                d.ellipse((x - r, y - r, x + r, y + r), fill=color)
     return im.convert("RGBa").resize((size * 2, size * 2), Image.LANCZOS)
 
 
@@ -91,10 +82,10 @@ def _body(size, face, mouth):
     pts = [P(*p) for p in ARROW]
 
     shadow = Image.new("L", (s, s))
-    ImageDraw.Draw(shadow).polygon([(x + 1.5 * u, y + 2.5 * u) for x, y in pts], fill=110)
+    ImageDraw.Draw(shadow).polygon([(x + 1.5 * u, y + 2.5 * u) for x, y in pts], fill=120)
     im.paste((0, 0, 0, 255), (0, 0), shadow.filter(ImageFilter.GaussianBlur(2 * u)))
 
-    top, bottom = ((255, 255, 255), (184, 169, 255)) if face != "sleep" else ((236, 238, 246), (158, 162, 184))
+    top, bottom = ((78, 55, 45), (23, 13, 10)) if face != "sleep" else ((128, 112, 104), (78, 66, 60))
     ramp = Image.linear_gradient("L").rotate(45, expand=False).resize((int(52 * u), int(52 * u)))
     grad = Image.new("L", (s, s), 255)
     grad.paste(0, (0, 0, int(30 * u), int(30 * u)))
@@ -104,24 +95,50 @@ def _body(size, face, mouth):
     ImageDraw.Draw(mask).polygon(pts, fill=255)
     im.paste(fill, (0, 0), mask)
     d = ImageDraw.Draw(im)
-    d.line(pts + pts[:2], fill=INK, width=int(2.1 * u), joint="curve")
+    d.line(pts + pts[:2], fill=WHITE, width=int(2.0 * u), joint="curve")
+    _face(im, u, P, face, mouth)
+    return _down(im, size)
 
+
+def _face(im, u, P, face, mouth):
+    B = lambda x0, y0, x1, y1: P(x0, y0) + P(x1, y1)
+    d = ImageDraw.Draw(im)
     for x, y in ((19, 18), (28, 21.5)):
         if face == "open":
-            d.ellipse(B(x - 2.6, y - 3.2, x + 2.6, y + 3.2), fill=INK)
-            d.ellipse(B(x - 0.3, y - 2.3, x + 1.9, y - 0.1), fill=(255, 255, 255, 255))
+            d.ellipse(B(x - 2.8, y - 3.3, x + 2.8, y + 3.3), fill=WHITE)
+            d.ellipse(B(x - 0.9, y - 0.9, x + 1.9, y + 1.9), fill=INK)
         else:
-            d.arc(B(x - 2.6, y - 2.6, x + 2.6, y + 1.6), 20, 160, fill=INK, width=int(1.5 * u))
-    cheek = Image.new("RGBA", (s, s))
+            d.arc(B(x - 2.6, y - 2.6, x + 2.6, y + 1.6), 20, 160, fill=WHITE, width=int(1.5 * u))
+    cheek = Image.new("RGBA", im.size)
     cd = ImageDraw.Draw(cheek)
     for x, y in ((16, 24), (28.5, 27.5)):
-        cd.ellipse(B(x - 2.3, y - 1.8, x + 2.3, y + 1.8), fill=(255, 126, 182, 170))
+        cd.ellipse(B(x - 2.1, y - 1.7, x + 2.1, y + 1.7), fill=(255, 143, 184, 220))
     im.alpha_composite(cheek)
     d = ImageDraw.Draw(im)
     if mouth:
-        d.ellipse(B(20.5, 24, 24.5, 25.6 + mouth * 1.0), fill=INK)
+        d.ellipse(B(20.5, 24, 24.5, 25.6 + mouth * 1.0), fill=WHITE)
     else:
-        d.arc(B(19, 21, 26, 27.5), 35, 145, fill=INK, width=int(1.6 * u))
+        d.arc(B(19, 21, 26, 27.5), 35, 145, fill=WHITE, width=int(1.7 * u))
+
+
+@lru_cache(maxsize=4)
+def app_icon(size):
+    """White tile with the black pointer: window icon, tray icon and .ico file."""
+    s = size * SS
+    u = s / 72
+    im = Image.new("RGBA", (s, s))
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle((0, 0, s - 1, s - 1), radius=int(16 * u), fill=WHITE, outline=(235, 227, 221, 255), width=max(1, int(u)))
+    ring = (5 * u, 5 * u, 67 * u, 67 * u)
+    for start, color in ((-78, (255, 122, 89)), (102, (124, 108, 242))):
+        d.arc(ring, start, start + 66, fill=color + (255,), width=max(1, int(3.4 * u)))
+    for x, y, color in ((57, 55, (61, 187, 234)), (15, 57, (255, 143, 184)), (58, 14, (255, 178, 62))):
+        d.ellipse(((x - 3) * u, (y - 3) * u, (x + 3) * u, (y + 3) * u), fill=color + (255,))
+    P = lambda x, y: ((8 + x * 1.18) * u, (9 + y * 1.18) * u)
+    pts = [P(*p) for p in ARROW]
+    d.polygon(pts, fill=INK)
+    d.line(pts + pts[:2], fill=INK, width=int(2 * u), joint="curve")
+    _face(im, u * 1.18, P, "open", 0)
     return _down(im, size)
 
 
@@ -132,14 +149,13 @@ def _badge(size, kind):
     im = Image.new("RGBA", (s, s))
     d = ImageDraw.Draw(im)
     c = (40 + PAD) * u
-    ring = (255, 107, 107, 255) if kind == "mute" else (79, 216, 255, 255)
-    d.ellipse((c - 9 * u, c - 9 * u, c + 9 * u, c + 9 * u), fill=(7, 13, 24, 255), outline=ring, width=int(1.4 * u))
+    d.ellipse((c - 9 * u, c - 9 * u, c + 9 * u, c + 9 * u), fill=WHITE, outline=INK, width=int(1.3 * u))
     if kind == "stop":
-        d.rounded_rectangle((c - 3.4 * u, c - 3.4 * u, c + 3.4 * u, c + 3.4 * u), radius=u, fill=(191, 227, 255, 255))
+        d.rounded_rectangle((c - 3.4 * u, c - 3.4 * u, c + 3.4 * u, c + 3.4 * u), radius=u, fill=INK)
     else:  # muted microphone
-        d.rounded_rectangle((c - 2 * u, c - 5 * u, c + 2 * u, c + 1.5 * u), radius=2 * u, fill=(255, 255, 255, 255))
-        d.line((c, c + 1.5 * u, c, c + 5 * u), fill=(255, 255, 255, 255), width=int(1.3 * u))
-        d.line((c - 5 * u, c - 5 * u, c + 5 * u, c + 5 * u), fill=(255, 107, 107, 255), width=int(1.8 * u))
+        d.rounded_rectangle((c - 2 * u, c - 5 * u, c + 2 * u, c + 1.5 * u), radius=2 * u, fill=INK)
+        d.line((c, c + 1.5 * u, c, c + 5 * u), fill=INK, width=int(1.3 * u))
+        d.line((c - 5 * u, c - 5 * u, c + 5 * u, c + 5 * u), fill=(226, 74, 74, 255), width=int(1.8 * u))
     return _down(im, size)
 
 
@@ -156,7 +172,7 @@ def cursor_frame(size, t, state="off", level=0.0, ripple=None):
                              + (2 + 2 * math.sin(t * 11) if state == "speaking" else 0)))
         out.alpha_composite(_glow(size, max(0, min(strength, 10))))
 
-    sweep = {"working": 110, "connecting": 90, "off": 40}.get(state, 57)
+    sweep = {"working": 110, "connecting": 90, "off": 40}.get(state, 60)
     speed = {"working": 420, "connecting": 300, "off": 0, "muted": 30}.get(state, 120)
     ring = _ring(size, sweep, state == "off")
     turn = (t * speed) % 360
@@ -168,7 +184,8 @@ def cursor_frame(size, t, state="off", level=0.0, ripple=None):
         for i in range(3):
             a = -t * (8 if state == "working" else 3) + i * 2.094
             x, y = (26 + PAD + math.cos(a) * 22) * u, (26 + PAD + math.sin(a) * 22) * u
-            d.ellipse((x - 1.7 * u, y - 1.7 * u, x + 1.7 * u, y + 1.7 * u), fill=_sweep(i / 3) + (255,))
+            for r, color in ((2.7, SHADE + (170,)), (1.8, WHITE)):
+                d.ellipse((x - r * u, y - r * u, x + r * u, y + r * u), fill=color)
 
     face = "sleep" if state == "off" else "blink" if t % 3.0 < 0.12 else "open"
     mouth = 0
@@ -189,14 +206,16 @@ def cursor_frame(size, t, state="off", level=0.0, ripple=None):
             k = ripple - lag
             if k > 0:
                 r = (3 + 13 * k) * u
-                d.ellipse((x - r, y - r, x + r, y + r), outline=(79, 216, 255, int(255 * (1 - k))),
-                          width=max(1, int(1.6 * u)))
+                alpha = int(255 * (1 - k))
+                d.ellipse((x - r, y - r, x + r, y + r), outline=SHADE + (alpha,), width=max(2, int(3 * u)))
+                d.ellipse((x - r + u * 0.7, y - r + u * 0.7, x + r - u * 0.7, y + r - u * 0.7),
+                          outline=(255, 255, 255, alpha), width=max(1, int(1.4 * u)))
         out.alpha_composite(layer)
     return out
 
 
-def bubble(text_mask, label_mask, scale, tail="right", accent=(79, 216, 255)):
-    """A glass speech bubble around already-rendered text. Masks are 'L' images."""
+def bubble(text_mask, label_mask, scale, tail="right", accent=(51, 35, 29)):
+    """A white speech bubble around already-rendered text. Masks are 'L' images."""
     pad, gap, margin, tw = int(16 * scale), int(5 * scale), int(14 * scale), int(11 * scale)
     inner = max(text_mask.width, label_mask.width)
     w, h = inner + 2 * pad, label_mask.height + gap + text_mask.height + int(1.6 * pad)
@@ -204,36 +223,44 @@ def bubble(text_mask, label_mask, scale, tail="right", accent=(79, 216, 255)):
     x0 = margin if tail == "right" else margin + tw
     y0 = margin
 
-    def shape(k):
-        m = Image.new("L", (W * k, H * k))
-        d = ImageDraw.Draw(m)
-        d.rounded_rectangle((x0 * k, y0 * k, (x0 + w) * k, (y0 + h) * k), radius=int(18 * scale) * k, fill=255)
-        cy = (y0 + min(h / 2, 30 * scale)) * k
-        edge = (x0 + w - 1 if tail == "right" else x0 + 1) * k
-        out = edge + (tw if tail == "right" else -tw) * k
-        d.polygon([(edge, cy - 9 * scale * k), (out, cy), (edge, cy + 9 * scale * k)], fill=255)
-        return m
+    m = Image.new("L", (W * SS, H * SS))
+    d = ImageDraw.Draw(m)
+    d.rounded_rectangle((x0 * SS, y0 * SS, (x0 + w) * SS, (y0 + h) * SS), radius=int(18 * scale) * SS, fill=255)
+    cy = (y0 + min(h / 2, 30 * scale)) * SS
+    edge = (x0 + w - 1 if tail == "right" else x0 + 1) * SS
+    point = edge + (tw if tail == "right" else -tw) * SS
+    d.polygon([(edge, cy - 9 * scale * SS), (point, cy), (edge, cy + 9 * scale * SS)], fill=255)
+    mask = m.resize((W, H), Image.LANCZOS)
 
-    mask = shape(SS).resize((W, H), Image.LANCZOS)
     im = Image.new("RGBA", (W, H))
-    shadow = mask.filter(ImageFilter.GaussianBlur(6 * scale)).point(lambda a: a * 0.45)
+    shadow = mask.filter(ImageFilter.GaussianBlur(6 * scale)).point(lambda a: a * 0.35)
     im.paste((0, 0, 0, 255), (0, int(3 * scale)), shadow)
-
-    ramp = Image.new("RGB", (W, 1))
-    for x in range(W):
-        ramp.putpixel((x, 0), _sweep(x / W * 0.66))
-    border = ramp.resize((W, H)).convert("RGBA")
+    border = Image.new("RGBA", (W, H), (51, 35, 29, 255))
     border.putalpha(mask)
     im.alpha_composite(border)
-    inside = mask.filter(ImageFilter.MinFilter(max(3, int(1.5 * scale) * 2 + 1)))
-    glass = Image.new("RGBA", (W, H), (11, 17, 31, 0))
-    glass.putalpha(inside.point(lambda a: a * 248 // 255))
-    im.alpha_composite(glass)
+    card = Image.new("RGBA", (W, H), (255, 255, 255, 0))
+    card.putalpha(mask.filter(ImageFilter.MinFilter(max(3, int(1.5 * scale) * 2 + 1))))
+    im.alpha_composite(card)
 
     right = x0 + w - pad
     top = y0 + int(0.7 * pad)
-    for m, color, y in ((label_mask, accent, top), (text_mask, (240, 246, 255), top + label_mask.height + gap)):
-        layer = Image.new("RGBA", m.size, color + (255,))
-        layer.putalpha(m)
-        im.alpha_composite(layer, (right - m.width, y))
+    for layer_mask, color, y in ((label_mask, accent, top), (text_mask, INK[:3], top + label_mask.height + gap)):
+        layer = Image.new("RGBA", layer_mask.size, color + (255,))
+        layer.putalpha(layer_mask)
+        im.alpha_composite(layer, (right - layer_mask.width, y))
+    return im
+
+
+def highlight(w, h, scale):
+    """A frame drawn around something on the screen the assistant is pointing out."""
+    pad = int(12 * scale)
+    W, H = w + 2 * pad, h + 2 * pad
+    im = Image.new("RGBA", (W, H))
+    d = ImageDraw.Draw(im)
+    radius = int(12 * scale)
+    d.rounded_rectangle((pad, pad, pad + w, pad + h), radius=radius, fill=(255, 122, 89, 36))
+    for grow, color, width in ((7, (255, 255, 255, 255), 3), (4, (255, 122, 89, 255), 5), (0, (51, 35, 29, 255), 2)):
+        g = int(grow * scale)
+        d.rounded_rectangle((pad - g, pad - g, pad + w + g, pad + h + g), radius=radius + g, outline=color,
+                            width=max(1, int(width * scale)))
     return im

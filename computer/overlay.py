@@ -150,6 +150,8 @@ class Overlay(threading.Thread):
         self.state, self.level, self.visible = "off", 0.0, True
         self.words = None              # (who, text, hold seconds, time set)
         self.target = None             # (x, y, time) of a click the assistant is making
+        self.marked = None             # (x, y, w, h, until) to frame something on screen
+        self.speed = 0.45              # how fast the pointer flies to a target
         self.saved = pos
         self.ready = threading.Event()
         self.error = None
@@ -161,6 +163,10 @@ class Overlay(threading.Thread):
 
     def point(self, x, y):
         self.target = (x, y, time.monotonic())
+
+    def mark(self, x, y, w, h, seconds=5.0):
+        self.marked = (x, y, w, h, time.monotonic() + seconds)
+        self.point(x + w // 2, y + h // 2)
 
     def ghost(self, on):
         """Let clicks pass through while the assistant is using the mouse."""
@@ -210,13 +216,17 @@ class Overlay(threading.Thread):
         user32.RegisterClassW(ctypes.byref(cls))
         make = lambda title: user32.CreateWindowExW(EX_STYLE, "SkyHandPointer", title, 0x80000000, 0, 0, 1, 1,
                                                     None, None, instance, None)
+        self.mark_hwnd = make("SkyHand mark")
+        self.shown_mark = None
+        style = user32.GetWindowLongW(self.mark_hwnd, GWL_EXSTYLE)
+        user32.SetWindowLongW(self.mark_hwnd, GWL_EXSTYLE, style | WS_EX_TRANSPARENT)   # never takes clicks
         self.bubble_hwnd = make("SkyHand words")
         self.hwnd = make("SkyHand")
         if not self.hwnd or not self.bubble_hwnd:
             raise ctypes.WinError(ctypes.get_last_error())
         if not self.capturable:                  # keep ourselves out of the assistant's screenshots
             try:
-                for h in (self.hwnd, self.bubble_hwnd):
+                for h in (self.hwnd, self.bubble_hwnd, self.mark_hwnd):
                     user32.SetWindowDisplayAffinity(W.HWND(h), 0x11)
             except (AttributeError, OSError):
                 pass
@@ -257,6 +267,7 @@ class Overlay(threading.Thread):
                 self._menu()
                 return 0
             if msg == 0x10:
+                user32.DestroyWindow(self.mark_hwnd)
                 user32.DestroyWindow(self.bubble_hwnd)
                 user32.DestroyWindow(self.hwnd)
                 self.hwnd = self.bubble_hwnd = None
@@ -275,7 +286,7 @@ class Overlay(threading.Thread):
         menu = user32.CreatePopupMenu()
         items = [("click", "تشغيل" if self.state == "off" else "إيقاف"), ("mute", "كتم / فتح المايك"),
                  ("type", "اكتب أمر..."), ("follow", "يمشي مع الماوس"), (None, None),
-                 ("settings", "الإعدادات"), ("show", "إخفاء المؤشر"), ("quit", "خروج")]
+                 ("log", "السجل"), ("settings", "الإعدادات"), ("show", "إخفاء المؤشر"), ("quit", "خروج")]
         for i, (cmd, label) in enumerate(items, 1):
             if cmd is None:
                 user32.AppendMenuW(menu, 0x800, 0, None)
@@ -299,7 +310,7 @@ class Overlay(threading.Thread):
         goal, speed = self.home, 0.35
         if self.target and now - self.target[2] < 1.8:
             goal = (self.target[0] - tipx, self.target[1] - tipy)
-            speed = 0.45
+            speed = self.speed
             if self.ripple_at != self.target[2] and math.dist(goal, self.pos) < 6:
                 self.ripple_at, self.ripple_start = self.target[2], now
         elif self.follow and not self.press:
@@ -315,6 +326,7 @@ class Overlay(threading.Thread):
         frame = art.cursor_frame(size, t, self.state, self.level, ripple)
         _paint(self.hwnd, frame, x, y, 255 if self.visible else 0)
         self._bubble(now, x, y, left, top, right, bottom)
+        self._mark(now)
         # stay above other always-on-top windows such as the taskbar
         self.ticks += 1
         for h in (self.bubble_hwnd, self.hwnd) if self.ticks % 30 == 1 and not self.in_menu else ():
@@ -346,6 +358,19 @@ class Overlay(threading.Thread):
         by = min(max(by, top), bottom - img.height)
         _paint(self.bubble_hwnd, img, bx, by, int(255 * self.fade))
 
+    def _mark(self, now):
+        m = self.marked
+        if m and now < m[4] and self.visible:
+            if m != self.shown_mark:
+                image = art.highlight(m[2], m[3], self.scale)
+                pad = (image.width - m[2]) // 2
+                _paint(self.mark_hwnd, image, m[0] - pad, m[1] - pad)
+                user32.ShowWindow(self.mark_hwnd, 4)
+                self.shown_mark = m
+        elif self.shown_mark:
+            user32.ShowWindow(self.mark_hwnd, 0)
+            self.shown_mark = self.marked = None
+
     def _render(self, who, text, side):
         s = self.scale
         width, limit = int(330 * s), int(120 * s)
@@ -355,5 +380,5 @@ class Overlay(threading.Thread):
             parts = parts[max(1, len(parts) // 8):]
             body = text_mask("… " + " ".join(parts), int(16 * s), width)
         label = text_mask(who, int(13 * s), width, bold=True)
-        accent = {"أنت": (255, 154, 198), "انتبه": (255, 107, 107)}.get(who, (79, 216, 255))
+        accent = {"أنت": (214, 90, 58), "انتبه": (201, 52, 52)}.get(who, (124, 108, 242))
         return art.bubble(body, label, s, side, accent)
