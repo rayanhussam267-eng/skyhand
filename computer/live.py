@@ -48,8 +48,12 @@ DECLARATIONS = [
 ]
 
 
-def instructions(name):
-    return (f"اسمك {name}. أنت بتتحكم بكمبيوتر المستخدم بالصوت. "
+DECLARATIONS.append({"name": "remember", "description": "Save a lasting fact, only when the user asks or states a preference.",
+                     "parameters": _obj(fact={"type": "STRING"})})
+
+
+def instructions(name, memory=()):
+    return ("Known about the user: " + "; ".join(memory) + ". " +f"اسمك {name}. أنت بتتحكم بكمبيوتر المستخدم بالصوت. "
             "المستخدم بيحكي عربي، جاوبه بالعربي وبإيجاز. "
             "قبل أي فعل ناظر الشاشة بـ look، وبعد كل فعل ناظر مرة كمان وتأكد إنه صار. "
             "نفّذ الطلب خطوة ورا خطوة بدون ما تسأل بعد كل خطوة. "
@@ -74,6 +78,8 @@ def _shot():
 
 
 def _open_app(name):
+    if set(name) & set('&|<>^%"'):
+        return "refused: bad app name"
     if sys.platform == "win32":
         subprocess.Popen(["cmd", "/c", "start", "", name])
     elif sys.platform == "darwin":
@@ -111,7 +117,8 @@ def act(name, a):
     if name == "open_app":
         return _open_app(a["name"])
     if name == "open_url":
-        webbrowser.open(a["url"])
+        url = a["url"]
+        webbrowser.open(url if url.startswith(("http://", "https://")) else "https://" + url)
         return "done"
     return f"unknown: {name}"
 
@@ -130,6 +137,8 @@ class LiveSession:
         self.pending_text = []
         self.speaking_until = 0.0
         self.stopping = False
+        self.muted = False
+        self.awake_until = 0.0
         self.heard = ""
         self.said = ""
 
@@ -138,6 +147,7 @@ class LiveSession:
 
     # called from the UI thread
     def send_text(self, text):
+        self.awake_until = time.monotonic() + 45
         if self.loop is None:
             self.pending_text.append(text)
         else:
@@ -175,7 +185,7 @@ class LiveSession:
                     break
                 except Exception as e:
                     failures += 1
-                    if failures > 4:
+                    if failures > 20:
                         self.emit("failed", str(e)[:160])
                         break
                     m = (m + 1) % len(MODELS)
@@ -202,7 +212,7 @@ class LiveSession:
     def _push_audio(self, raw):
         if self.out_q is None or self.out_q.full():
             return
-        if time.monotonic() < self.speaking_until:
+        if self.muted or time.monotonic() < self.speaking_until:
             raw = bytes(len(raw))  # don't send the assistant's own voice back to it
         self.out_q.put_nowait({"realtimeInput": {"audio": {
             "mimeType": f"audio/pcm;rate={SEND_RATE}", "data": base64.b64encode(raw).decode()}}})
@@ -213,7 +223,7 @@ class LiveSession:
                 "model": f"models/{model}",
                 "generationConfig": {"responseModalities": ["AUDIO"], "speechConfig": {"voiceConfig": {
                     "prebuiltVoiceConfig": {"voiceName": self.cfg["voice"]}}}},
-                "systemInstruction": {"parts": [{"text": instructions(self.cfg["name"])}]},
+                "systemInstruction": {"parts": [{"text": instructions(self.cfg["name"], self.cfg.get("memory", []))}]},
                 "tools": [{"functionDeclarations": DECLARATIONS}],
                 "inputAudioTranscription": {},
                 "outputAudioTranscription": {},
@@ -245,11 +255,13 @@ class LiveSession:
             if "inputTranscription" in sc:
                 self.heard += sc["inputTranscription"].get("text", "")
                 self.emit("heard", self.heard)
+                if self.cfg["name"] in self.heard:
+                    self.awake_until = time.monotonic() + 45
             if "outputTranscription" in sc:
                 self.said += sc["outputTranscription"].get("text", "")
                 self.emit("said", self.said)
             for part in (sc.get("modelTurn") or {}).get("parts", []):
-                if "inlineData" in part:
+                if "inlineData" in part and self._awake():
                     pcm = base64.b64decode(part["inlineData"]["data"])
                     self.speaking_until = max(time.monotonic(), self.speaking_until) + len(pcm) / (PLAY_RATE * 2) + 0.3
                     self.play_q.put(pcm)
@@ -266,8 +278,23 @@ class LiveSession:
                 responses.append({"id": c.get("id"), "name": c["name"], "response": {"result": result}})
             await ws.send(json.dumps({"toolResponse": {"functionResponses": responses}}))
 
+    def _awake(self):
+        if not self.cfg.get("wake") or time.monotonic() < self.awake_until:
+            return True
+        return False
+
     def _do(self, name, a):
         try:
+            if self.stopping or not self._awake():
+                return "refused: user did not call you or pressed stop", None
+            self.awake_until = max(self.awake_until, time.monotonic() + 45)
+            if name == "remember":
+                self.emit("remember", a.get("fact", "")[:200])
+                return "saved", None
+            if name == "press_keys" and "del" in a.get("keys", "").lower() and not self.confirm("أسمح بضغط " + a["keys"] + "؟"):
+                return "user refused", None
+            if name in ("click", "double_click", "right_click"):
+                self.emit("point", (_px(a["x"], pyautogui.size()[0]), _px(a["y"], pyautogui.size()[1])))
             if name == "look":
                 return "done", _shot()
             if name == "confirm":
@@ -276,6 +303,8 @@ class LiveSession:
             if name == "wait":
                 time.sleep(2)
                 return "done", None
+            if self.stopping:
+                return "stopped", None
             return act(name, a), None
         except Exception as e:
             return f"failed: {e}", None
