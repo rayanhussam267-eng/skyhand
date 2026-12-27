@@ -27,6 +27,7 @@ class Live(private val key: String, private val host: Host) {
   private val models = listOf("gemini-4-live", "gemini-3.8-live")
   private var model = 0
   private var flat = false                        // second setup shape, shown in newer docs
+  private var plain = false                       // without the speed option, if refused
   @Volatile private var generation = 0            // bumped to drop queued speech
   @Volatile private var talkingOver = false
   private val client = OkHttpClient.Builder().pingInterval(20, TimeUnit.SECONDS).readTimeout(0, TimeUnit.SECONDS).build()
@@ -77,6 +78,8 @@ class Live(private val key: String, private val host: Host) {
           .put("inputAudioTranscription", JSONObject()).put("outputAudioTranscription", JSONObject())
           .put("contextWindowCompression", JSONObject().put("slidingWindow", JSONObject()))
           .put("sessionResumption", JSONObject().apply { resume?.let { put("handle", it) } })
+        // answer sooner after the user stops talking
+        if (!plain) setup.put("realtimeInputConfig", JSONObject().put("automaticActivityDetection", JSONObject().put("silenceDurationMs", 450)))
         if (flat) setup.optJSONObject("generationConfig")?.let { g ->
           g.keys().asSequence().toList().forEach { setup.put(it, g.get(it)) }; setup.remove("generationConfig") }
         ws.send(JSONObject().put("setup", setup).toString())
@@ -97,10 +100,11 @@ class Live(private val key: String, private val host: Host) {
     if (!wasReady) {
       if (resume != null) resume = null
       else if (!flat) flat = true
-      else if (model + 1 < models.size) { model++; flat = false }
+      else if (!plain) { plain = true; flat = false }
+      else if (model + 1 < models.size) { model++; flat = false; plain = false }
       else failures = 99
     }
-    if (++failures > 4) { host.failed(why.take(160)); return }
+    if (++failures > 7) { host.failed(why.take(160)); return }
     host.status("عم برجع أتصل...")
     connect()
   }

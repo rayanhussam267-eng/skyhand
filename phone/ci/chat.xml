@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<map>
+  <string name="chats">[{&quot;id&quot;: 1, &quot;messages&quot;: [{&quot;role&quot;: &quot;user&quot;, &quot;parts&quot;: [{&quot;text&quot;: &quot;اعطيني كود بايثون يطبع مرحبا&quot;}]}, {&quot;role&quot;: &quot;model&quot;, &quot;parts&quot;: [{&quot;text&quot;: &quot;أكيد، هاد **أبسط** شكل:\n\n```python\nprint(\&quot;مرحبا\&quot;)\n```\n\nشغّله بـ `python main.py`.&quot;}], &quot;next&quot;: [&quot;خليه يسأل عن اسمي&quot;, &quot;اشرح السطر&quot;, &quot;اعمله بجافا&quot;]}]}]</string>
+</map>

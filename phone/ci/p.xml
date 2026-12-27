@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<map>
+  <string name="key">test-key</string>
+  <string name="shortcuts">{"صباح الخير":"افتح الأخبار"}</string>
+  <boolean name="greet" value="false" />
+</map>

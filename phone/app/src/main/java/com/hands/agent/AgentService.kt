@@ -27,9 +27,18 @@ import java.net.URL
 import java.util.concurrent.*
 import javax.net.ssl.HttpsURLConnection
 
-val THEMES = listOf(intArrayOf(0xFF000000.toInt(), 0xFF0B1A2B.toInt(), 0xFF000000.toInt(), 0xFF10263D.toInt()))
+val THEMES = listOf(intArrayOf(0xFFFFFFFF.toInt(), 0xFFFFF4EE.toInt(), 0xFFFFFFFF.toInt(), 0xFFF3F1FF.toInt()))
 
 class AgentService : AccessibilityService() {
+  companion object {
+    @Volatile var instance: AgentService? = null   // so the app's own screens can give it requests
+  }
+  fun command(text: String, delay: Long = 0) {
+    ui.postDelayed({
+      if (!on) { prefs.edit().putBoolean("on", true).apply(); power() }
+      start(text)
+    }, delay)
+  }
   private val ui = Handler(Looper.getMainLooper())
   private lateinit var bar: LinearLayout
   private lateinit var status: TextView
@@ -73,12 +82,13 @@ class AgentService : AccessibilityService() {
   }
 
   override fun onServiceConnected() {
+    instance = this
     tts = TextToSpeech(this) { tts.setLanguage(java.util.Locale("ar")) }
-    val bg = GradientDrawable().apply { orientation = GradientDrawable.Orientation.LEFT_RIGHT; cornerRadius = dp(28).toFloat(); setStroke(dp(1), 0xFFBFE3FF.toInt()) }
+    val bg = GradientDrawable().apply { orientation = GradientDrawable.Orientation.LEFT_RIGHT; cornerRadius = dp(28).toFloat(); setStroke(dp(1), Ui.LINE) }
     bar = LinearLayout(this).apply { background = bg; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), dp(1), dp(8), dp(1)); layoutDirection = View.LAYOUT_DIRECTION_RTL }
-    status = TextView(this).apply { text = "✨ SkyHand"; setTextColor(Color.WHITE); textSize = 12f; maxLines = 2; gravity = Gravity.CENTER
+    status = TextView(this).apply { text = "✨ SkyHand"; setTextColor(Ui.INK); textSize = 12f; maxLines = 2; gravity = Gravity.CENTER
       layoutParams = LinearLayout.LayoutParams(0, -2, 1f); setOnClickListener { typing(true) } }
-    input = EditText(this).apply { hint = "اكتب طلبك..."; setTextColor(Color.WHITE); setHintTextColor(0xBBFFFFFF.toInt()); isSingleLine = true
+    input = EditText(this).apply { hint = "اكتب طلبك..."; setTextColor(Ui.INK); setHintTextColor(Ui.MUTED); isSingleLine = true
       imeOptions = EditorInfo.IME_ACTION_SEND; visibility = View.GONE; layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
       setOnEditorActionListener { _, _, _ -> val t = text.toString().trim(); setText(""); typing(false); if (t.isNotEmpty()) start(t); true } }
     mic = icon("✦") { if (live || job != null) stop() else { live = true; typing(false); listen() } }
@@ -123,8 +133,8 @@ class AgentService : AccessibilityService() {
     }
     style()
     glow.pause()
-    val ap = overlay(dp(50), dp(50), true)
-    ap.gravity = Gravity.TOP or Gravity.LEFT; ap.x = resources.displayMetrics.widthPixels - dp(64); ap.y = dp(220)
+    val ap = overlay(dp(58), dp(58), true)
+    ap.gravity = Gravity.TOP or Gravity.LEFT; ap.x = resources.displayMetrics.widthPixels - dp(70); ap.y = dp(220)
     val a = Cursor(this)
     var sx = 0f; var sy = 0f; var ox = 0; var oy = 0; var moving = false
     a.setOnTouchListener { _, e ->
@@ -156,7 +166,7 @@ class AgentService : AccessibilityService() {
   }
   private var gradient: android.graphics.drawable.Drawable? = null
   private fun style() { lp.width = dp(300); wm.updateViewLayout(bar, lp) }
-  override fun onDestroy() { job?.interrupt(); voice?.interrupt(); session?.close(); rec?.destroy(); tts.shutdown(); glow.cancel(); super.onDestroy() }
+  override fun onDestroy() { instance = null; job?.interrupt(); voice?.interrupt(); session?.close(); rec?.destroy(); tts.shutdown(); glow.cancel(); super.onDestroy() }
 
   private val on get() = prefs.getBoolean("on", true)
   private fun power() {
@@ -261,7 +271,7 @@ class AgentService : AccessibilityService() {
           else -> act(name, args)
         }
         if (name != "look" && name != "tap" && name != "swipe" && name != "open_app" && name != "open_url" && name != "back" && name != "home") return result to null
-        if (name != "look") Thread.sleep(500)
+        if (name != "look") Thread.sleep(350)
         val picture = shot().optJSONObject("inlineData")?.getString("data")
         return "$result\n${screen().getString("text")}" to picture
       }
@@ -496,7 +506,7 @@ class AgentService : AccessibilityService() {
 
   private fun ring(x: Float, y: Float, ms: Long) = ui.post {
     val size = dp(56)
-    val v = View(this).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0x66A855F7); setStroke(dp(3), Color.WHITE) } }
+    val v = View(this).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0x5533231D); setStroke(dp(3), Color.WHITE) } }
     val p = WindowManager.LayoutParams(size, size, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
       WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
         WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, PixelFormat.TRANSLUCENT)
@@ -517,8 +527,8 @@ class AgentService : AccessibilityService() {
 
   private fun card(t: String) = ui.post {
     cardView?.let { if (it.isAttachedToWindow) wm.removeView(it) }
-    val v = TextView(this).apply { text = t; maxWidth = dp(220); textSize = 14f; setTextColor(Color.WHITE); setPadding(dp(18), dp(14), dp(18), dp(14)); maxLines = 12
-      background = GradientDrawable().apply { setColor(0xF2000000.toInt()); cornerRadius = dp(20).toFloat(); setStroke(dp(1), 0xFFBFE3FF.toInt()) } }
+    val v = TextView(this).apply { text = t; maxWidth = dp(240); textSize = 14f; setTextColor(Ui.INK); elevation = dp(6).toFloat(); setPadding(dp(18), dp(14), dp(18), dp(14)); maxLines = 12
+      background = GradientDrawable().apply { setColor(0xFAFFFFFF.toInt()); cornerRadius = dp(20).toFloat(); setStroke(dp(2), Ui.BROWN) } }
     v.setOnClickListener { if (v.isAttachedToWindow) wm.removeView(v) }
     val p = overlay(-2, -2, false); p.gravity = Gravity.TOP or Gravity.LEFT
     cardView = v; cardLp = p; place(v, p); wm.addView(v, p)
@@ -529,7 +539,7 @@ class AgentService : AccessibilityService() {
     val at = pointerLp ?: return
     v.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
     val screen = resources.displayMetrics.widthPixels
-    p.x = if (at.x > screen / 2) maxOf(0, at.x - v.measuredWidth) else at.x + dp(52)
+    p.x = if (at.x > screen / 2) maxOf(0, at.x - v.measuredWidth) else at.x + dp(60)
     p.y = at.y + dp(10)
   }
   private fun arrow(x: Float, y: Float) = ui.post {
@@ -687,7 +697,7 @@ class AgentService : AccessibilityService() {
       "confirm" -> return if (ask(a.getString("question"))) "user approved" else "user refused, stop"
       else -> false
     }
-    if (touch) { Thread.sleep(220); ui.post { flag(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE, false); through(false) } }
+    if (touch) { Thread.sleep(150); ui.post { flag(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE, false); through(false) } }
     return if (ok) "done" else "failed"
   }
 
@@ -703,7 +713,7 @@ class AgentService : AccessibilityService() {
     val answer = LinkedBlockingQueue<Boolean>(1)
     var d: AlertDialog? = null
     ui.post {
-      d = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setMessage(q).setCancelable(false)
+      d = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert).setMessage(q).setCancelable(false)
         .setPositiveButton("نعم") { _, _ -> answer.offer(true) }
         .setNegativeButton("لا") { _, _ -> answer.offer(false) }.create()
       d!!.window!!.setType(WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY)

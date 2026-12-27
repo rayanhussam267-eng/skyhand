@@ -16,9 +16,39 @@ jobs:
         with: { gradle-version: '8.10.2' }
       - run: gradle assembleDebug
         working-directory: phone
+      - uses: actions/upload-artifact@v4
+        with: { name: apk, path: phone/app/build/outputs/apk/debug/app-debug.apk }
       - name: Publish to phone-apk branch
         run: |
           mkdir /tmp/out && cp phone/app/build/outputs/apk/debug/app-debug.apk /tmp/out/SkyHand-Phone.apk
           cd /tmp/out && git init -q -b phone-apk && git add SkyHand-Phone.apk
           git -c user.name=ci -c user.email=ci@localhost commit -qm "Phone APK from $GITHUB_SHA"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" phone-apk
+  screens:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: apk, path: out }
+      - run: mv out/app-debug.apk out/SkyHand-Phone.apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          script: bash phone/ci/shots.sh
+      - name: Publish the pictures
+        if: always()
+        run: |
+          [ -d shots ] || exit 0
+          mkdir /tmp/shots && cp shots/* /tmp/shots/
+          cd /tmp/shots && git init -q -b phone-shots && git add .
+          git -c user.name=ci -c user.email=ci@localhost commit -qm "Pictures from $GITHUB_SHA"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" phone-shots
