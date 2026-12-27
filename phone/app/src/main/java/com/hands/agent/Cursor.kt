@@ -17,7 +17,7 @@ class Cursor(c: Context) : TextView(c) {
     val cx = 26 * u; val cy = 26 * u
     val pulse = 1f + sin(t * if (busy) 7f else 2.5f) * 0.07f
     p.style = Paint.Style.FILL
-    p.shader = RadialGradient(cx, cy, 26 * u, intArrayOf(0x9A8A7CFF.toInt(), 0x4D4FD8FF, 0x004D8FF), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+    p.shader = RadialGradient(cx, cy, 26 * u, intArrayOf(0x9A8A7CFF.toInt(), 0x4D4FD8FF, 0x004FD8FF), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
     g.drawCircle(cx, cy, 26 * u * pulse, p)
     p.shader = null
     p.style = Paint.Style.STROKE; p.strokeWidth = 1.8f * u; p.strokeCap = Paint.Cap.ROUND

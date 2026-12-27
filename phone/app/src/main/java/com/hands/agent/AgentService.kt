@@ -247,6 +247,7 @@ class AgentService : AccessibilityService() {
           .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", instructions() +
             " You are in a continuous spoken conversation: the user keeps giving requests one after another, keep doing them without being asked to confirm each one. " +
             "Call look before touching the screen and again after an action to check it. Speak very briefly. " +
+            "The user may interrupt you while you speak or work: stop, and follow the newest request. " +
             "Ignore audio from videos, songs or people who are not talking to you."))))
           .put("tools", JSONArray().put(JSONObject().put("functionDeclarations", declarations)))
           .put("generationConfig", JSONObject().put("responseModalities", JSONArray().put("AUDIO"))
@@ -271,6 +272,11 @@ class AgentService : AccessibilityService() {
       override fun level(v: Float) { ui.post { orb.level = v } }
       override fun status(s: String) { ui.post { if (current()) show(s) } }
       override fun failed(why: String) { ui.post { if (current()) endListening("ما قدرت أتصل: $why") } }
+      override fun bargeIn() = prefs.getBoolean("barge", true)
+      override fun headphones() = getSystemService(AudioManager::class.java).getDevices(AudioManager.GET_DEVICES_OUTPUTS).any {
+        it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET || it.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
+        it.type == AudioDeviceInfo.TYPE_USB_HEADSET || it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+        it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO }
     })
     session = mine
     mine.start()

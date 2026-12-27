@@ -108,6 +108,7 @@ class MainActivity : Activity() {
     val mute = toggle("رد كتابة فقط", "mute", false)
     val wake = toggle("النداء بالاسم (بيصرف بطارية)", "wake", false)
     val greet = toggle("الترحيب عند التشغيل", "greet", true)
+    val barge = toggle("قاطعه وهو بيحكي", "barge", true)
 
     box = root
     button("حفظ", true) {
@@ -115,7 +116,7 @@ class MainActivity : Activity() {
         .putString("custom", custom.text.toString().trim()).putString("orKey", orKey.text.toString().trim())
         .putString("name", name.text.toString().trim()).putString("voice", voices[voice.selectedItemPosition])
         .putBoolean("hq", hq.isChecked).putBoolean("mute", mute.isChecked).putBoolean("wake", wake.isChecked)
-        .putBoolean("greet", greet.isChecked).apply()
+        .putBoolean("greet", greet.isChecked).putBoolean("barge", barge.isChecked).apply()
       Toast.makeText(this, "تم الحفظ", Toast.LENGTH_SHORT).show()
       requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), 1)
       refresh()
