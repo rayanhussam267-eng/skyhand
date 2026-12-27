@@ -13,7 +13,7 @@ class Cursor(c: Context) : TextView(c) {
   private val p = Paint(Paint.ANTI_ALIAS_FLAG)
   private val shade = 0xFF231610.toInt()
   private val arrow = Path().apply { moveTo(8f, 6f); lineTo(45f, 21f); lineTo(29f, 29f); lineTo(22f, 45f); close() }
-  private val halo = RadialGradient(26f, 26f, 26f, intArrayOf(0x00231610, 0x00231610, 0x4D231610, 0x00231610),
+  private val halo = RadialGradient(26f, 26f, 26f, intArrayOf(0x00231610, 0x00231610, 0x36231610, 0x00231610),
     floatArrayOf(0f, 0.55f, 0.84f, 1f), Shader.TileMode.CLAMP)
   private val coat = LinearGradient(8f, 6f, 34f, 40f, 0xFF4E372D.toInt(), 0xFF170D0A.toInt(), Shader.TileMode.CLAMP)
 

@@ -150,7 +150,7 @@ class ChatActivity : Activity() {
         val code = (if (piece.contains('\n')) piece.substringAfter('\n') else piece).trimEnd()
         val card = column().apply { background = shape(0xFF211712.toInt(), 16); setPadding(dp(14), dp(8), dp(14), dp(12)); layoutDirection = View.LAYOUT_DIRECTION_LTR }
         card.addView(label("نسخ" + if (language.isEmpty()) "" else "   $language", 12f, 0xFFCDBBB2.toInt()).apply { setPadding(0, dp(4), 0, dp(8)); setOnClickListener { copy(code) } })
-        card.addView(sideways(label(code, textSize - 3, 0xFFFFF6F1.toInt()).apply { typeface = Typeface.MONOSPACE; textDirection = View.TEXT_DIRECTION_LTR }))
+        card.addView(sideways(label(code, textSize - 3, 0xFFFFF6F1.toInt()).apply { typeface = Typeface.MONOSPACE; textDirection = View.TEXT_DIRECTION_LTR; setHorizontallyScrolling(true); setPadding(0, 0, dp(16), 0) }))
         box.addView(card, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, dp(8), 0, dp(8)) })
       }
     }
@@ -160,7 +160,7 @@ class ChatActivity : Activity() {
     val head = labels.joinToString("") { "مرفق: $it\n" }
     val v = plainText(head + text, Ui.WHITE).apply {
       background = shape(Ui.BROWN, 22); setPadding(dp(16), dp(11), dp(16), dp(11)); maxWidth = resources.displayMetrics.widthPixels - dp(80) }
-    list.addView(v, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.RIGHT; topMargin = dp(8); bottomMargin = dp(8) })
+    list.addView(v, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.END; topMargin = dp(8); bottomMargin = dp(8) })
     return v
   }
 
@@ -168,7 +168,7 @@ class ChatActivity : Activity() {
     val head = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
     head.addView(ImageView(this).apply { setImageResource(R.drawable.cursor) }, LinearLayout.LayoutParams(dp(24), dp(24)))
     head.addView(label(myName, 12f, Ui.MUTED, true).apply { setPadding(dp(4), 0, dp(4), 0) })
-    list.addView(head, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.LEFT; topMargin = dp(6) })
+    list.addView(head, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.START; topMargin = dp(6) })
     val box = column().apply { setPadding(dp(4), dp(2), dp(4), dp(2)) }
     list.addView(box, LinearLayout.LayoutParams(-1, -2))
     return box
@@ -240,7 +240,7 @@ class ChatActivity : Activity() {
     if (last && suggest && next != null) for (k in 0 until next.length()) {
       val question = next.getString(k)
       list.addView(pill("↩ $question", false, 13f) { follow(question) },
-        LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.LEFT; bottomMargin = dp(6) })
+        LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.START; bottomMargin = dp(6) })
     }
   }
 
@@ -623,7 +623,7 @@ class ChatActivity : Activity() {
     super.onCreate(b)
     // chats used to live with the settings; move them once
     settings.getString("chats", null)?.let { saved.edit().putString("chats", it).apply(); settings.edit().remove("chats").apply() }
-    val root = column().apply { setBackgroundColor(Ui.WHITE); fitBars(12, 6, 8) }
+    val root = column().apply { layoutDirection = View.LAYOUT_DIRECTION_RTL; setBackgroundColor(Ui.WHITE); fitBars(12, 6, 8) }
 
     val top = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_RTL }
     top.addView(Cursor(this), LinearLayout.LayoutParams(dp(46), dp(46)))
@@ -641,6 +641,7 @@ class ChatActivity : Activity() {
 
     list = column().apply { setPadding(0, dp(8), 0, dp(12)) }
     scroll = ScrollView(this).apply { addView(list); isVerticalScrollBarEnabled = false }
+    scroll.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom -> if (bottom - top < oldBottom - oldTop) toBottom() }
     val middle = FrameLayout(this)
     middle.addView(scroll, FrameLayout.LayoutParams(-1, -1))
     down = pill("↓", true, 18f) { toBottom() }
