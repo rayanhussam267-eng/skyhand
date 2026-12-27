@@ -42,6 +42,10 @@ class App:
         self.settings_win = self.type_win = self.ask_win = None
         self.answer = None
         root.withdraw()
+        try:
+            root.iconbitmap(default=os.path.join(getattr(sys, "_MEIPASS", os.path.dirname(__file__)), "icon.ico"))
+        except tk.TclError:
+            pass
 
         self.pointer = overlay.Overlay(self.events, self.cfg["pos"], self.cfg["follow"], capturable)
         self.pointer.start()
@@ -207,7 +211,10 @@ class App:
 
         entry.bind("<Return>", send)
         entry.bind("<Escape>", close)
-        self.place(w, self.pointer.pos[0] - 320, self.pointer.pos[1] - 40)
+        self.pointer.words = None       # the bubble would sit on top of the box
+        w.update_idletasks()
+        self.place(w, self.pointer.pos[0] + self.pointer.size - w.winfo_reqwidth(),
+                   self.pointer.pos[1] - w.winfo_reqheight() - 8)
         w.focus_force()
         entry.focus_set()
 
@@ -367,9 +374,17 @@ def selftest(folder):
         click_pointer()
         check("click stops the assistant", app.session is None)
         app.type_box()
-        pump(0.8)
+        pump(1.0)
         shot("4-type")
         app.type_win.destroy()
+        mid = pointer.size // 2
+        pyautogui.rightClick(int(pointer.pos[0]) + mid, int(pointer.pos[1]) + mid)
+        pump(1.0)
+        check("right click opens the menu", pointer.in_menu)
+        shot("6-menu")
+        pyautogui.press("esc")
+        pump(0.8)
+        check("menu closes", not pointer.in_menu)
         done, box = threading.Event(), []
         app.ask("أبعت الرسالة لأحمد؟", done, box)
         pump(0.8)
