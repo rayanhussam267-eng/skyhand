@@ -179,7 +179,7 @@ def cursor_frame(size, t, state="off", level=0.0, ripple=None):
     c = (26 + PAD) * u * 2
     out.alpha_composite(ring.rotate(-turn, Image.BICUBIC, center=(c, c))
                         .resize((size, size), Image.BILINEAR).convert("RGBA"))
-    if state != "off":
+    if state in ("working", "connecting"):     # the orbiting dots only mean "busy"
         d = ImageDraw.Draw(out)
         for i in range(3):
             a = -t * (8 if state == "working" else 3) + i * 2.094

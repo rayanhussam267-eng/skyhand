@@ -198,7 +198,7 @@ class Overlay(threading.Thread):
         screen = user32.GetDC(None)
         self.scale = max(1.0, gdi32.GetDeviceCaps(screen, 88) / 96)
         user32.ReleaseDC(None, screen)
-        self.size = int(112 * self.scale)
+        self.size = int(82 * self.scale)
         left, top, right, bottom = work_area()
         x, y = self.saved or (right - self.size - int(16 * self.scale), bottom - self.size - int(40 * self.scale))
         self.home = [min(max(x, left), right - self.size), min(max(y, top), bottom - self.size)]
