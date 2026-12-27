@@ -12,7 +12,8 @@ class Cursor(c: Context) : TextView(c) {
     set(value) { field = value; invalidate() }
   private val p = Paint(Paint.ANTI_ALIAS_FLAG)
   private val shade = 0xFF231610.toInt()
-  private val arrow = Path().apply { moveTo(8f, 6f); lineTo(45f, 21f); lineTo(29f, 29f); lineTo(22f, 45f); close() }
+  private val arrow = Path().apply { moveTo(12f, 7.5f); lineTo(41f, 19.5f); quadTo(47f, 22f, 41.5f, 25f); lineTo(31f, 30.3f)
+    quadTo(29.3f, 31.2f, 28.6f, 33f); lineTo(24.6f, 42.5f); quadTo(21.8f, 48.5f, 19.8f, 42f); lineTo(9f, 11.5f); quadTo(7f, 5.5f, 12f, 7.5f); close() }
   private val halo = RadialGradient(26f, 26f, 26f, intArrayOf(0x00231610, 0x00231610, 0x36231610, 0x00231610),
     floatArrayOf(0f, 0.55f, 0.84f, 1f), Shader.TileMode.CLAMP)
   private val coat = LinearGradient(8f, 6f, 34f, 40f, 0xFF4E372D.toInt(), 0xFF170D0A.toInt(), Shader.TileMode.CLAMP)
@@ -42,11 +43,9 @@ class Cursor(c: Context) : TextView(c) {
       fill(Color.WHITE); g.drawCircle(x, y, 1.8f, p)
     }
 
-    p.pathEffect = CornerPathEffect(7f)
     stroke(4.6f, 0x66000000); g.drawPath(arrow, p)
     fill(Color.BLACK); p.shader = coat; g.drawPath(arrow, p); p.shader = null
     stroke(1.8f, Color.WHITE); g.drawPath(arrow, p)
-    p.pathEffect = null
 
     // face
     val blink = if (t % 3f < 0.12f) 0.15f else 1f

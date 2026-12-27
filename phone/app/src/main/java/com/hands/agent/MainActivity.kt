@@ -26,7 +26,13 @@ class MainActivity : Activity() {
   private fun wide(v: View, gap: Int = 10) = v.also { it.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(gap) } }
   private fun column() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
-  private fun powerText() = if (prefs.getBoolean("on", true)) "وقّف المساعد" else "شغّل المساعد"
+  private fun powerText() = if (prefs.getBoolean("on", true)) "■  وقّف كل شي" else "شغّل المساعد"
+  /** Red while the assistant is on, so one tap to stop is easy to find. */
+  private fun paintPower() {
+    val on = prefs.getBoolean("on", true)
+    power.text = powerText(); power.setTextColor(Ui.WHITE)
+    power.background = tappable(if (on) 0xFFD9483B.toInt() else Ui.BROWN, 22)
+  }
 
   private fun refresh() {
     ready.removeAllViews()
@@ -40,7 +46,7 @@ class MainActivity : Activity() {
       startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
     if (!hasMic()) missing("بدي إذن المايك عشان أسمعك.", "اسمح بالمايك") { askMic() }
     if (prefs.getString("key", "")!!.isBlank()) missing("حط مفتاح Gemini من الإعدادات تحت.", "فتح الإعدادات") { settingsDialog() }
-    power.text = powerText()
+    paintPower()
     showMine()
   }
   override fun onResume() { super.onResume(); refresh() }
@@ -191,7 +197,7 @@ class MainActivity : Activity() {
 
     add(pill("افتح الدردشة", true, 17f) { startActivity(Intent(this, ChatActivity::class.java)) })
     power = pill(powerText(), false, 15f) {
-      prefs.edit().putBoolean("on", !prefs.getBoolean("on", true)).apply(); it.text = powerText() }
+      prefs.edit().putBoolean("on", !prefs.getBoolean("on", true)).apply(); paintPower() }
     add(power, 14)
 
     ready = column(); add(ready, 0)

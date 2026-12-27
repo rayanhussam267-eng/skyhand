@@ -401,7 +401,7 @@ class ChatActivity : Activity() {
       else -> "Be clear and direct, as long as the question needs."
     }
     return JSONObject().put("parts", JSONArray().put(JSONObject().put("text",
-      "You are $myName, a helpful assistant in a chat app. Answer in the language and dialect the user writes in. $length " +
+      "You are $myName, a helpful assistant in a chat app. The developer of this app is Rayan (ريان): when asked who made or developed you, answer ريان. Answer in the language and dialect the user writes in. $length " +
       "${persona.prompt} Use simple Markdown. When asked to summarize, give the main points first. " +
       "If you are not sure, say so. Today: ${java.util.Date()}. Things the user asked you to remember: ${settings.getString("facts", "")}." +
       if (suggest) " After your answer, add one last line that starts with >> and holds three very short follow-up requests the user might send next, separated by |." else "")))
