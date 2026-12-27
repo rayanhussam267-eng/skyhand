@@ -1,18 +1,20 @@
-"""SkyHand desktop: a floating bar, a pointer ring and a tray icon."""
-import ctypes, json, math, os, queue, sys, threading
+"""SkyHand desktop: a floating pointer with its words beside it, and a tray icon."""
+import ctypes, json, os, queue, sys, threading, time
 import tkinter as tk
-from tkinter import messagebox, simpledialog
 
 import keyboard
 import pystray
-from PIL import Image, ImageDraw
 
+import art
 import live
+import overlay
 
 CFG = os.path.join(os.path.expanduser("~"), ".skyhand-desktop.json")
-DEFAULTS = {"key": "", "name": "سكاي", "voice": "Sulafat", "wake": False, "memory": []}
+DEFAULTS = {"key": "", "name": "سكاي", "voice": "Sulafat", "wake": False, "memory": [],
+            "headphones": False, "barge": True, "follow": False, "pos": None}
 VOICES = ["Sulafat", "Kore", "Puck", "Charon"]
-BG, ICE, DIM, PANEL = "#000000", "#BFE3FF", "#7F93A6", "#0A121B"
+BG, PANEL, ICE, DIM, BLUE, RED = "#0B111F", "#161F33", "#F0F6FF", "#8C9AB5", "#4FD8FF", "#FF6B6B"
+FONT = "Segoe UI"
 
 
 def load():
@@ -28,131 +30,110 @@ def save(cfg):
         json.dump(cfg, f, ensure_ascii=False)
 
 
+def button(parent, text, command, color=PANEL, fg=ICE):
+    return tk.Button(parent, text=text, command=command, bg=color, fg=fg, activebackground=color,
+                     activeforeground=fg, relief="flat", bd=0, font=(FONT, 11), padx=18, pady=7, cursor="hand2")
+
+
 class App:
-    def __init__(self, root):
+    def __init__(self, root, capturable=False):
         self.root, self.cfg, self.events = root, load(), queue.Queue()
-        self.session, self.level, self.t, self.muted, self.hide_job = None, 0.0, 0.0, False, None
+        self.session = None
+        self.settings_win = self.type_win = self.ask_win = None
+        self.answer = None
         root.withdraw()
 
-        self.bar = bar = self.window(0.94)
-        bar.geometry(f"460x52+{(root.winfo_screenwidth() - 460) // 2}+10")
-        self.orb = tk.Canvas(bar, width=52, height=52, bg=BG, highlightthickness=0)
-        self.orb.pack(side="left")
-        self.status = tk.Label(bar, text="جاهز", fg=ICE, bg=BG, width=24, font=("Segoe UI", 10))
-        self.status.pack(side="left")
-        tk.Button(bar, text="■", command=self.stop, bg=PANEL, fg="#FF6B6B", relief="flat").pack(side="right", padx=6)
-        self.entry = tk.Entry(bar, bg=PANEL, fg="white", insertbackground="white", relief="flat", justify="right")
-        self.entry.pack(side="left", fill="x", expand=True, ipady=6)
-        self.entry.bind("<Return>", self.send_typed)
-        self.orb.bind("<Button-1>", lambda e: self.mute())
-        self.status.bind("<B1-Motion>", lambda e: bar.geometry(f"+{e.x_root - 150}+{e.y_root - 26}"))
-
-        self.ring = self.window(1.0)
-        self.ring.attributes("-transparentcolor", "black")
-        c = tk.Canvas(self.ring, width=60, height=60, bg="black", highlightthickness=0)
-        c.pack()
-        c.create_oval(6, 6, 54, 54, outline=ICE, width=4)
-        self.ring.withdraw()
+        self.pointer = overlay.Overlay(self.events, self.cfg["pos"], self.cfg["follow"], capturable)
+        self.pointer.start()
+        self.pointer.ready.wait(10)
+        if self.pointer.error or not self.pointer.hwnd:
+            raise RuntimeError(f"ما قدرت أرسم المؤشر: {self.pointer.error}")
 
         post = lambda kind: lambda *_: self.events.put((kind, None))
-        img = Image.new("RGBA", (64, 64))
-        ImageDraw.Draw(img).ellipse((6, 6, 58, 58), fill=ICE)
-        self.tray = pystray.Icon("SkyHand", img, "SkyHand", pystray.Menu(
-            pystray.MenuItem("إظهار / إخفاء البار", post("show"), default=True),
+        self.tray = pystray.Icon("SkyHand", art.cursor_frame(64, 0.5, "listening"), "SkyHand", pystray.Menu(
+            pystray.MenuItem("إظهار / إخفاء المؤشر", post("show"), default=True),
             pystray.MenuItem("تشغيل", post("start")), pystray.MenuItem("إيقاف", post("stop")),
+            pystray.MenuItem("اكتب أمر", post("type")),
             pystray.MenuItem("الإعدادات", post("settings")), pystray.MenuItem("خروج", post("quit"))))
         self.tray.run_detached()
-        keyboard.add_hotkey("ctrl+alt+space", post("mute"))
-        keyboard.add_hotkey("ctrl+alt+x", post("stop"))
-        keyboard.add_hotkey("ctrl+alt+s", post("show"))
+        for keys, kind in (("ctrl+alt+space", "mute"), ("ctrl+alt+x", "stop"), ("ctrl+alt+s", "show"),
+                           ("ctrl+alt+t", "type"), ("ctrl+alt+q", "quit")):
+            try:
+                keyboard.add_hotkey(keys, post(kind))
+            except (ValueError, OSError):
+                pass
         root.after(30, self.tick)
-        root.after(300, self.start if self.cfg["key"] else self.settings)
 
-    def window(self, alpha):
-        w = tk.Toplevel(self.root, bg=BG)
-        w.overrideredirect(True)
-        w.attributes("-topmost", True, "-alpha", alpha)
-        return w
-
-    def draw(self):
-        self.orb.delete("all")
-        r = 11 + min(self.level, 10) + 2 * math.sin(self.t * 3)
-        color = "#555555" if self.muted or not self.session else ICE
-        self.orb.create_oval(26 - r, 26 - r, 26 + r, 26 + r, fill=color, outline="")
-
-    def say(self, text):
-        self.status.config(text=text[-38:])
-
+    # ----- events -----
     def tick(self):
-        self.t += 0.03
         while not self.events.empty():
             kind, v = self.events.get()
-            if kind in ("status", "heard", "said"):
-                self.say(v)
-            elif kind == "level":
-                self.level = v
-            elif kind == "point":
-                self.ring.geometry(f"60x60+{v[0] - 30}+{v[1] - 30}")
-                self.ring.deiconify()
-                if self.hide_job:
-                    self.root.after_cancel(self.hide_job)
-                self.hide_job = self.root.after(900, self.ring.withdraw)
-            elif kind == "remember":
-                self.cfg["memory"] = (self.cfg["memory"] + [v])[-50:]
-                save(self.cfg)
-                self.say("حفظت: " + v)
-            elif kind == "ask":
-                question, done, box = v
-                box.append(messagebox.askyesno("SkyHand", question, default="no", parent=self.bar))
-                done.set()
-            elif kind == "failed" and v[0] is self.session:
-                self.say("ما اتصل: " + v[1])
-                self.session = None
-            elif kind == "stopped" and v is self.session:
-                self.session = None
-            elif kind == "show":
-                self.bar.deiconify() if self.bar.state() == "withdrawn" else self.bar.withdraw()
-            elif kind == "mute":
-                self.mute()
-            elif kind == "start":
-                self.start()
-            elif kind == "stop":
-                self.stop()
-            elif kind == "settings":
-                self.settings()
-            elif kind == "quit":
-                self.stop()
-                self.tray.stop()
-                self.root.destroy()
-                return
-        self.draw()
+            if kind == "quit":
+                return self.quit()
+            try:
+                self.handle(kind, v)
+            except Exception as e:
+                self.pointer.say("انتبه", str(e)[:160], 8)
+        s = self.session
+        if not s:
+            self.pointer.state = "off"
+        else:
+            self.pointer.state = ("connecting" if not s.connected else "working" if s.working else
+                                  "speaking" if s.speaking() else "muted" if s.muted else "listening")
         self.root.after(30, self.tick)
 
-    def confirm(self, question):
-        done, box = threading.Event(), []
-        self.events.put(("ask", (question, done, box)))
-        done.wait(90)
-        return bool(box and box[0])
-
-    def mute(self):
-        if not self.session:
-            return self.start()
-        self.muted = self.session.muted = not self.muted
-        self.say("الميكروفون مسكّر" if self.muted else "عم بسمعك")
-
-    def stop(self):
-        if self.session:
-            self.session.stop()
+    def handle(self, kind, v):
+        say, name = self.pointer.say, self.cfg["name"]
+        if kind == "level":
+            self.pointer.level = v
+        elif kind == "heard":
+            say("أنت", v)
+        elif kind in ("said", "doing"):
+            say(name, v)
+        elif kind == "status":
+            say(name, v, 2.5)
+        elif kind == "point":
+            self.pointer.point(*v)
+        elif kind == "remember":
+            self.cfg["memory"] = (self.cfg["memory"] + [v])[-50:]
+            save(self.cfg)
+            say(name, "حفظت: " + v)
+        elif kind == "ask":
+            self.ask(*v)
+        elif kind == "failed" and v[0] is self.session:
             self.session = None
-        self.say("موقّف. اكبس الدائرة")
+            say("انتبه", v[1], 12)
+        elif kind == "stopped" and v is self.session:
+            self.session = None
+        elif kind == "click":
+            self.stop() if self.session else self.start()
+        elif kind == "mute":
+            self.mute()
+        elif kind == "start":
+            self.start()
+        elif kind == "stop":
+            self.stop()
+        elif kind == "show":
+            self.pointer.visible = not self.pointer.visible
+        elif kind == "type":
+            self.type_box()
+        elif kind == "settings":
+            self.settings()
+        elif kind == "follow":
+            self.cfg["follow"] = self.pointer.follow = not self.pointer.follow
+            save(self.cfg)
+        elif kind == "moved":
+            self.cfg["pos"] = list(v)
+            save(self.cfg)
 
+    # ----- session -----
     def start(self, text=None):
         if self.session:
             return
         if not self.cfg["key"]:
             return self.settings()
-        s = self.session = live.LiveSession(self.cfg, self.events, self.confirm)
-        self.muted = False
+        s = self.session = live.LiveSession(self.cfg, self.events, self.confirm, self.pointer.ghost)
+        self.pointer.visible = True
         if text:
             s.send_text(text)
 
@@ -164,55 +145,266 @@ class App:
             self.events.put(("stopped", s))
 
         threading.Thread(target=run, daemon=True).start()
-        self.say("عم بتصل...")
+        self.pointer.say(self.cfg["name"], "عم بتصل...", 8)
 
-    def send_typed(self, _=None):
-        text = self.entry.get().strip()
-        if not text:
-            return
-        self.entry.delete(0, "end")
+    def stop(self):
+        if self.answer:
+            self.answer(False)
         if self.session:
-            self.session.send_text(text)
-        else:
-            self.start(text)
+            self.session.stop()
+            self.session = None
+        self.pointer.say(self.cfg["name"], "وقّفت. اكبس عليّ عشان أرجع", 3)
+
+    def mute(self):
+        if not self.session:
+            return self.start()
+        self.session.muted = not self.session.muted
+        self.pointer.say(self.cfg["name"], "المايك مسكّر" if self.session.muted else "عم بسمعك", 2.5)
+
+    def quit(self):
+        self.stop()
+        self.tray.stop()
+        self.pointer.close()
+        self.root.destroy()
+
+    # ----- windows -----
+    def dialog(self, title, borderless=False):
+        w = tk.Toplevel(self.root, bg=BG, padx=20, pady=16)
+        w.title(title)
+        if borderless:
+            w.overrideredirect(True)
+            w.config(highlightthickness=1, highlightbackground=BLUE, highlightcolor=BLUE)
+        w.attributes("-topmost", True)
+        return w
+
+    def place(self, w, x=None, y=None):
+        w.update_idletasks()
+        sw, sh = w.winfo_screenwidth(), w.winfo_screenheight()
+        width, height = w.winfo_reqwidth(), w.winfo_reqheight()
+        x = (sw - width) // 2 if x is None else x
+        y = (sh - height) // 2 if y is None else y
+        w.geometry(f"+{int(min(max(x, 8), sw - width - 8))}+{int(min(max(y, 8), sh - height - 48))}")
+
+    def type_box(self):
+        if self.type_win:
+            self.type_win.destroy()
+        w = self.type_win = self.dialog("اكتب", borderless=True)
+        entry = tk.Entry(w, width=38, bg=PANEL, fg=ICE, insertbackground=ICE, relief="flat",
+                         justify="right", font=(FONT, 12))
+        entry.pack(ipady=8)
+        tk.Label(w, text="Enter للإرسال  •  Esc للإغلاق", bg=BG, fg=DIM, font=(FONT, 9)).pack(pady=(8, 0))
+
+        def close(_=None):
+            w.destroy()
+            self.type_win = None
+
+        def send(_=None):
+            text = entry.get().strip()
+            close()
+            if text:
+                self.pointer.say("أنت", text)
+                self.session.send_text(text) if self.session else self.start(text)
+
+        entry.bind("<Return>", send)
+        entry.bind("<Escape>", close)
+        self.place(w, self.pointer.pos[0] - 320, self.pointer.pos[1] - 40)
+        w.focus_force()
+        entry.focus_set()
+
+    def confirm(self, question):
+        """Called from the assistant's thread; waits for your answer."""
+        done, box = threading.Event(), []
+        self.events.put(("ask", (question, done, box)))
+        done.wait(90)
+        if not done.is_set():
+            box.append(False)
+            self.events.put(("status", "ما وصلني جواب، فما عملتها"))
+        return bool(box and box[0])
+
+    def ask(self, question, done, box):
+        if self.answer:
+            self.answer(False)
+        w = self.ask_win = self.dialog("SkyHand")
+        tk.Label(w, text=question, bg=BG, fg=ICE, font=(FONT, 13), wraplength=380, justify="right").pack(pady=(4, 16))
+        row = tk.Frame(w, bg=BG)
+        row.pack()
+
+        def answer(yes):
+            box.append(yes)
+            done.set()
+            self.answer = None
+            w.destroy()
+
+        self.answer = answer
+        no = button(row, "لا", lambda: answer(False))
+        no.pack(side="right", padx=6)
+        button(row, "آه، اعملها", lambda: answer(True), BLUE, BG).pack(side="right", padx=6)
+        w.bind("<Escape>", lambda _: answer(False))
+        w.protocol("WM_DELETE_WINDOW", lambda: answer(False))
+        self.place(w)
+        w.focus_force()
+        no.focus_set()
 
     def settings(self):
-        w = tk.Toplevel(self.root, padx=16, pady=12)
-        w.title("إعدادات SkyHand")
-        w.attributes("-topmost", True)
+        if self.settings_win and self.settings_win.winfo_exists():
+            return self.settings_win.lift()
+        w = self.settings_win = self.dialog("إعدادات SkyHand")
+
+        def label(text, fg=DIM, size=10, pady=(8, 2)):
+            tk.Label(w, text=text, bg=BG, fg=fg, font=(FONT, size), justify="right").pack(anchor="e", pady=pady)
+
+        label("SkyHand 👋", ICE, 17, (0, 4))
+        label("اكبس على المؤشر: تشغيل وإيقاف  •  اسحبه: بتنقله\n"
+              "كبسة يمين: القائمة  •  Ctrl+Alt+T: اكتب أمر\n"
+              "Ctrl+Alt+Space: كتم المايك  •  Ctrl+Alt+X: وقف", DIM, 10, (0, 8))
         fields = {}
-        for key, label in (("key", "مفتاح Gemini"), ("name", "اسم المساعد"), ("voice", "الصوت")):
-            tk.Label(w, text=label).pack()
+        for key, text in (("key", "مفتاح Gemini"), ("name", "اسم المساعد"), ("voice", "الصوت")):
+            label(text)
             var = fields[key] = tk.StringVar(value=self.cfg[key])
             if key == "voice":
-                tk.OptionMenu(w, var, *VOICES).pack(fill="x")
+                menu = tk.OptionMenu(w, var, *VOICES)
+                menu.config(bg=PANEL, fg=ICE, activebackground=PANEL, activeforeground=ICE, relief="flat",
+                            highlightthickness=0, font=(FONT, 11))
+                menu.pack(fill="x")
             else:
-                tk.Entry(w, textvariable=var, width=40, show="*" if key == "key" else "").pack()
-        wake = tk.BooleanVar(value=self.cfg["wake"])
-        tk.Checkbutton(w, text="لا ترد إلا لما أناديك باسمك (تجريبي)", variable=wake).pack()
+                tk.Entry(w, textvariable=var, width=42, show="•" if key == "key" else "", bg=PANEL, fg=ICE,
+                         insertbackground=ICE, relief="flat", font=(FONT, 11)).pack(fill="x", ipady=5)
+        checks = {}
+        for key, text in (("headphones", "لابس سماعات (أسرع بالمقاطعة)"), ("barge", "قاطعه وهو بيحكي"),
+                          ("follow", "المؤشر يمشي مع الماوس"), ("wake", "لا ترد إلا لما أناديك باسمك (تجريبي)")):
+            var = checks[key] = tk.BooleanVar(value=self.cfg[key])
+            tk.Checkbutton(w, text=text, variable=var, bg=BG, fg=ICE, activebackground=BG, activeforeground=ICE,
+                           selectcolor=PANEL, font=(FONT, 10)).pack(anchor="e", pady=1)
 
         def clear():
             self.cfg["memory"] = []
             save(self.cfg)
+            self.pointer.say(self.cfg["name"], "مسحت الذاكرة", 2.5)
 
         def apply():
             for k, var in fields.items():
                 self.cfg[k] = var.get().strip() or self.cfg[k]
-            self.cfg["wake"] = wake.get()
+            for k, var in checks.items():
+                self.cfg[k] = var.get()
+            self.pointer.follow = self.cfg["follow"]
             save(self.cfg)
             w.destroy()
-            self.stop()
-            self.start()
+            if self.cfg["key"]:
+                self.stop()
+                self.start()
 
-        tk.Button(w, text="امسح الذاكرة", command=clear).pack(pady=4)
-        tk.Button(w, text="حفظ", command=apply).pack(fill="x")
+        row = tk.Frame(w, bg=BG)
+        row.pack(fill="x", pady=(14, 0))
+        button(row, "حفظ وتشغيل", apply, BLUE, BG).pack(side="right")
+        button(row, "امسح الذاكرة", clear).pack(side="left")
+        self.place(w)
+        w.focus_force()
 
 
-if __name__ == "__main__":
+def selftest(folder):
+    """Run by the build on real Windows: draws everything, clicks it, takes pictures."""
+    import mss, mss.tools, pyautogui, sounddevice, traceback
+    global CFG
+    os.makedirs(folder, exist_ok=True)
+    CFG = os.path.join(folder, "config.json")
+    report = []
+
+    def check(name, ok):
+        report.append(("ok   " if ok else "FAIL ") + name)
+
+    try:
+        root = tk.Tk()
+        app = App(root, capturable=True)
+        pointer = app.pointer
+
+        def pump(seconds):
+            end = time.monotonic() + seconds
+            while time.monotonic() < end:
+                root.update()
+                time.sleep(0.01)
+
+        def shot(name):
+            with mss.mss() as s:
+                img = s.grab(s.monitors[1])
+            mss.tools.to_png(img.rgb, img.size, output=os.path.join(folder, name + ".png"))
+
+        def click_pointer():
+            mid = pointer.size // 2
+            pyautogui.click(int(pointer.pos[0]) + mid, int(pointer.pos[1]) + mid)
+            pump(1.0)
+
+        sounddevice.get_portaudio_version()
+        check("audio library", True)
+        pump(1.0)
+        click_pointer()
+        check("click opens settings without a key", bool(app.settings_win and app.settings_win.winfo_exists()))
+        shot("1-settings")
+        if app.settings_win:
+            app.settings_win.destroy()
+
+        # fake session so the pointer keeps the state we want to photograph
+        class Fake:
+            connected, working, muted, talking = True, False, False, False
+            def speaking(self): return self.talking
+            def stop(self): pass
+        fake = app.session = Fake()
+        pointer.say("أنت", "افتح يوتيوب وشغّل أغنية لفيروز")
+        pump(1.2)
+        shot("2-listening")
+        fake.working = True
+        pointer.say("سكاي", "عم بفتح youtube.com وبدوّر على الأغنية، ثانية بس 👀")
+        pointer.point(260, 260)
+        pump(1.2)
+        shot("3-working")
+        check("pointer flies to the click target",
+              abs(pointer.pos[0] + art.TIP[0] * pointer.size / art.VIEW - 260) < 8)
+        fake.working = False
+        pump(2.0)
+        pointer.ghost(True)
+        click_pointer()
+        check("click passes through while the assistant acts", app.session is fake)
+        pointer.ghost(False)
+        click_pointer()
+        check("click stops the assistant", app.session is None)
+        app.type_box()
+        pump(0.8)
+        shot("4-type")
+        app.type_win.destroy()
+        done, box = threading.Event(), []
+        app.ask("أبعت الرسالة لأحمد؟", done, box)
+        pump(0.8)
+        shot("5-confirm")
+        app.answer(False)
+        check("confirm answers no", box == [False])
+        check("no drawing errors " + str(pointer.error or ""), pointer.error is None)
+        app.quit()
+    except Exception:
+        report.append("FAIL " + traceback.format_exc())
+    with open(os.path.join(folder, "result.txt"), "w", encoding="utf-8") as f:
+        f.write("\n".join(report) + "\n")
+    os._exit(1 if any(r.startswith("FAIL") for r in report) else 0)
+
+
+def main():
     try:
         ctypes.windll.shcore.SetProcessDpiAwareness(2)
     except (AttributeError, OSError):
         pass
+    if "--selftest" in sys.argv:
+        selftest(os.path.abspath(sys.argv[sys.argv.index("--selftest") + 1]))
+    ctypes.windll.kernel32.CreateMutexW(None, False, "SkyHandComputer")
+    if ctypes.windll.kernel32.GetLastError() == 183:          # already running
+        ctypes.windll.user32.MessageBoxW(None, "SkyHand شغّال من قبل. دوّر على المؤشر العائم.", "SkyHand", 0x40)
+        return
     root = tk.Tk()
-    App(root)
+    try:
+        app = App(root)
+    except RuntimeError as e:
+        ctypes.windll.user32.MessageBoxW(None, str(e), "SkyHand", 0x10)
+        return
+    root.after(300, app.start if app.cfg["key"] else app.settings)
     root.mainloop()
+
+
+if __name__ == "__main__":
+    main()

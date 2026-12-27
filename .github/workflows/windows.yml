@@ -14,6 +14,22 @@ jobs:
         with: { python-version: "3.11" }
       - run: pip install -r computer/requirements.txt pyinstaller
       - run: pyinstaller --onefile --windowed --name SkyHand-Computer --icon computer/icon.ico --add-data "computer/icon.ico;." computer/main.py
+      - name: Run it on real Windows and take pictures
+        shell: pwsh
+        run: |
+          $p = Start-Process dist/SkyHand-Computer.exe -ArgumentList "--selftest","shots" -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw "selftest hung" }
+          Get-Content shots/result.txt -Encoding utf8
+          if ($p.ExitCode -ne 0) { throw "selftest failed" }
+      - name: Publish the pictures
+        if: always()
+        shell: bash
+        run: |
+          [ -d shots ] || exit 0
+          mkdir /tmp/shots && cp shots/*.png shots/result.txt /tmp/shots/
+          cd /tmp/shots && git init -q -b computer-shots && git add .
+          git -c user.name=ci -c user.email=ci@localhost commit -qm "Pictures from $GITHUB_SHA"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" computer-shots
       - name: Publish to computer-exe branch
         shell: bash
         run: |
