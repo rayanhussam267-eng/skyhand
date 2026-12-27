@@ -1,6 +1,7 @@
 package com.hands.agent
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.*
 import android.graphics.*
 import android.graphics.drawable.GradientDrawable
@@ -22,6 +23,11 @@ class ChatActivity : Activity() {
   private var image: String? = null
   private var busy = false
   private var current = 0L
+  private val ice = 0xFFBFE3FF.toInt()
+  private val panel = 0xFF0A121B.toInt()
+  private val prefs get() = getSharedPreferences("p", MODE_PRIVATE)
+  private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+  private fun shape(fill: Int) = GradientDrawable().apply { setColor(fill); cornerRadius = dp(20).toFloat() }
 
   private fun chats() = JSONArray(prefs.getString("chats", "[]"))
   private fun store() {
@@ -34,37 +40,62 @@ class ChatActivity : Activity() {
     val c = chats().getJSONObject(i); current = c.getLong("id"); history = c.getJSONArray("messages"); load()
   }
   private fun fresh() { current = System.currentTimeMillis(); history = JSONArray(); load() }
+  private fun title(c: JSONObject): String =
+    c.optJSONArray("messages")?.optJSONObject(0)?.optJSONArray("parts")?.optJSONObject(0)?.optString("text")?.take(40).orEmpty().ifBlank { "محادثة فاضية" }
   private fun pickChat() {
     val all = chats()
     if (all.length() == 0) { Toast.makeText(this, "ما في محادثات محفوظة", Toast.LENGTH_SHORT).show(); return }
-    val titles = Array(all.length()) { all.getJSONObject(it).getJSONArray("messages").getJSONObject(0).getJSONArray("parts").getJSONObject(0).getString("text").take(40) }
-    android.app.AlertDialog.Builder(this).setTitle("محادثاتك").setItems(titles) { _, i -> if (!busy) open(i) }
+    val titles = Array(all.length()) { title(all.getJSONObject(it)) }
+    AlertDialog.Builder(this).setTitle("محادثاتك").setItems(titles) { _, i -> if (!busy) open(i) }
       .setNegativeButton("مسح الكل") { _, _ -> prefs.edit().remove("chats").apply(); fresh() }.show()
   }
   private fun type(v: TextView, full: String, n: Int) {
     v.text = full.take(n); scroll.fullScroll(View.FOCUS_DOWN)
     if (n < full.length) v.postDelayed({ type(v, full, n + 4) }, 16)
   }
-  private val ice = 0xFFBFE3FF.toInt()
-  private val prefs get() = getSharedPreferences("p", MODE_PRIVATE)
-  private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
-  private fun shape(fill: Int) = GradientDrawable().apply { setColor(fill); cornerRadius = dp(20).toFloat() }
 
   private fun button(t: String, click: () -> Unit) = TextView(this).apply {
     text = t; textSize = 14f; setTextColor(ice); gravity = Gravity.CENTER; setPadding(dp(14), dp(10), dp(14), dp(10))
-    background = shape(0xFF0A121B.toInt()); setOnClickListener { click() } }
+    background = shape(panel); setOnClickListener { click() } }
 
-  private fun bubble(t: String, mine: Boolean): TextView {
+  private fun bubble(t: String, mine: Boolean, index: Int = -1): TextView {
     val v = TextView(this).apply {
       text = t; textSize = 16f; setTextColor(if (mine) Color.BLACK else Color.WHITE)
-      background = shape(if (mine) ice else 0xFF0A121B.toInt()); setPadding(dp(16), dp(12), dp(16), dp(12))
-      setOnLongClickListener {
-        startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text.toString()), "مشاركة أو نسخ")); true }
+      background = shape(if (mine) ice else panel); setPadding(dp(16), dp(12), dp(16), dp(12))
+      setOnLongClickListener { menu(t, index, mine); true }
     }
     list.addView(v, LinearLayout.LayoutParams(-2, -2).apply { gravity = if (mine) Gravity.RIGHT else Gravity.LEFT; bottomMargin = dp(10) })
     scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
     v.alpha = 0f; v.translationY = dp(14).toFloat(); v.animate().alpha(1f).translationY(0f).setDuration(220).start()
     return v
+  }
+
+  private fun menu(t: String, index: Int, mine: Boolean) {
+    val items = mutableListOf<Pair<String, () -> Unit>>(
+      "نسخ" to { copy(t) },
+      "مشاركة" to { share(t) })
+    if (index >= 0 && mine) items.add("عدّل وأعد الإرسال" to { truncate(index); input.setText(t) })
+    if (index >= 0) items.add("احذف من هون" to { truncate(index) })
+    AlertDialog.Builder(this).setItems(items.map { it.first }.toTypedArray()) { _, i -> items[i].second() }.show()
+  }
+  private fun copy(t: String) {
+    (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("chat", t))
+    Toast.makeText(this, "اننسخ", Toast.LENGTH_SHORT).show()
+  }
+  private fun share(t: String) =
+    startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, t), "مشاركة"))
+
+  // remove this message and everything after it
+  private fun truncate(i: Int) {
+    if (busy) return
+    while (history.length() > i) history.remove(history.length() - 1)
+    store(); load()
+  }
+  private fun regenerate() {
+    if (busy || history.length() < 2) return
+    val last = history.getJSONObject(history.length() - 2).getJSONArray("parts").getJSONObject(0).getString("text")
+    truncate(history.length() - 2)
+    input.setText(last); send()
   }
 
   private fun load() {
@@ -75,19 +106,23 @@ class ChatActivity : Activity() {
     }
     for (i in 0 until history.length()) {
       val m = history.getJSONObject(i)
-      bubble(m.getJSONArray("parts").getJSONObject(0).getString("text"), m.getString("role") == "user")
+      bubble(m.getJSONArray("parts").getJSONObject(0).getString("text"), m.getString("role") == "user", i)
     }
   }
 
   private fun turn(role: String, t: String) = JSONObject().put("role", role).put("parts", JSONArray().put(JSONObject().put("text", t)))
+  private fun system() = JSONObject().put("parts", JSONArray().put(JSONObject().put("text",
+    "You are ${prefs.getString("name", "سكاي")}, a helpful assistant. Answer in the user's Arabic dialect, briefly unless the user asks for detail. " +
+    "Things the user asked you to remember: ${prefs.getString("facts", "")}.")))
 
   private fun send() {
     val t = input.text.toString().trim().ifEmpty { if (image != null) "شو في بالصورة؟" else return }
     if (busy) return
     busy = true; input.setText("")
     if (history.length() == 0) list.removeAllViews()
-    bubble(if (image != null) "🖼 $t" else t, true)
-    val wait = bubble("…", false)
+    val mine = history.length()
+    bubble(if (image != null) "🖼 $t" else t, true, mine)
+    val wait = bubble("…", false, mine + 1)
     val request = JSONArray(history.toString()).put(turn("user", t))
     image?.let { request.getJSONObject(request.length() - 1).getJSONArray("parts")
       .put(JSONObject().put("inlineData", JSONObject().put("mimeType", "image/jpeg").put("data", it))) }
@@ -98,7 +133,7 @@ class ChatActivity : Activity() {
         val c = URL("https://generativelanguage.googleapis.com/v1beta/models/${prefs.getString("brain", "gemini-3.5-flash-lite")}:generateContent").openConnection() as HttpsURLConnection
         c.setRequestProperty("x-goog-api-key", prefs.getString("key", "")); c.setRequestProperty("Content-Type", "application/json")
         c.doOutput = true; c.connectTimeout = 20000; c.readTimeout = 60000
-        c.outputStream.use { it.write(JSONObject().put("contents", request).toString().toByteArray()) }
+        c.outputStream.use { it.write(JSONObject().put("contents", request).put("systemInstruction", system()).toString().toByteArray()) }
         when (c.responseCode) {
           200 -> {
             val parts = JSONObject(c.inputStream.bufferedReader().readText()).getJSONArray("candidates").getJSONObject(0).getJSONObject("content").getJSONArray("parts")
@@ -140,11 +175,12 @@ class ChatActivity : Activity() {
     val top = LinearLayout(this)
     top.addView(button("＋ جديدة") { if (!busy) fresh() }, LinearLayout.LayoutParams(0, -2, 1f))
     top.addView(button("☰ محادثاتي") { pickChat() }, LinearLayout.LayoutParams(0, -2, 1f))
+    top.addView(button("🔁 أعد") { regenerate() }, LinearLayout.LayoutParams(0, -2, 1f))
     root.addView(top)
     list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(12), 0, 0) }
     scroll = ScrollView(this).apply { addView(list) }
     root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
-    input = EditText(this).apply { hint = "اسأل أي إشي"; setTextColor(Color.WHITE); setHintTextColor(Color.GRAY); background = shape(0xFF0A121B.toInt()); setPadding(dp(16), dp(12), dp(16), dp(12)); maxLines = 4 }
+    input = EditText(this).apply { hint = "اسأل أي إشي"; setTextColor(Color.WHITE); setHintTextColor(Color.GRAY); background = shape(panel); setPadding(dp(16), dp(12), dp(16), dp(12)); maxLines = 4 }
     root.addView(input)
     val row = LinearLayout(this)
     fun cell(t: String, click: () -> Unit) = row.addView(button(t, click), LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(3), dp(8), dp(3), 0) })

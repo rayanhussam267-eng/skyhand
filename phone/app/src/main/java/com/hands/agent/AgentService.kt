@@ -305,8 +305,11 @@ class AgentService : AccessibilityService() {
     }
   }
 
+  private fun shortcut(phrase: String): String? =
+    JSONObject(prefs.getString("shortcuts", "{}")!!).optString(phrase, "").ifBlank { null }
+
   private fun start(said: String) {
-    val task = if (said.trim() in listOf("كرر", "عيدها") && last.isNotEmpty()) last else said
+    val task = shortcut(said.trim()) ?: if (said.trim() in listOf("كرر", "عيدها") && last.isNotEmpty()) last else said
     last = task
     session?.let { it.text(task); return }
     job?.interrupt(); mode(true); show("عم بفكر... 💭")
@@ -351,6 +354,7 @@ class AgentService : AccessibilityService() {
       .put(fn("volume", "Raise or lower media volume", "up" to "boolean"))
       .put(fn("panel", "what is one of: notifications, recents, screenshot, lock, quick_settings", "what" to "string"))
       .put(fn("back", "Press back")).put(fn("home", "Go home")).put(fn("wait", "Wait 2 seconds"))
+      .put(fn("save_shortcut", "Save a shortcut the user asked for, e.g. 'لما أقول X اعمل Y'. Later, saying phrase runs command.", "phrase" to "string", "command" to "string"))
       .put(fn("confirm", "Ask the user before sending, paying, deleting or other irreversible actions", "question" to "string"))
 
   private fun instructions(): String = "Your name is $myName. You operate the user's Android phone. Carry out every step of the request yourself, one after another, without stopping to ask what next. Act immediately. You may call several functions in one turn only when the later ones do not depend on seeing a new screen; taps and swipes on a screen you have not seen are not allowed. Then check the new screenshot. " +
@@ -359,7 +363,7 @@ class AgentService : AccessibilityService() {
       "With your first function call also write one short sentence saying what you will do. " +
       "Always speak the user's Arabic dialect, warmly and briefly. Now: ${java.util.Date()}. " +
       "If the user asks how to do something or to show them, guide with point instead of doing it. " +
-      "Never remember passwords or card numbers. Remembered: ${prefs.getString("facts", "")}. " +
+      "Never remember passwords or card numbers. Remembered: ${prefs.getString("facts", "")}. Shortcuts (phrase to command): ${prefs.getString("shortcuts", "{}")}. " +
       "If the user reports a problem or an error is on screen, read it, say the cause in one short sentence, then fix it step by step if they asked you to fix it, otherwise explain the fix. " +
       "If an action fails twice, try another way, and say honestly if you cannot do it. " +
       "For factual questions call search_web, never browse on the phone unless asked. " +
@@ -644,6 +648,7 @@ class AgentService : AccessibilityService() {
       "point" -> { ring(x("x"), y("y"), 5000); say(a.getString("text")); voice?.join(); true }
       "remember" -> { prefs.edit().putString("facts", (prefs.getString("facts", "") + "; " + a.getString("fact")).takeLast(1500)).apply(); true }
       "forget_all" -> { prefs.edit().remove("facts").apply(); true }
+      "save_shortcut" -> { prefs.edit().putString("shortcuts", JSONObject(prefs.getString("shortcuts", "{}")!!).put(a.getString("phrase").trim(), a.getString("command")).toString()).apply(); true }
       "tap" -> gesture(Path().apply { moveTo(x("x"), y("y")) }, 60)
       "swipe" -> gesture(Path().apply { moveTo(x("x1"), y("y1")); lineTo(x("x2"), y("y2")) }, 350)
       "long_press" -> gesture(Path().apply { moveTo(x("x"), y("y")) }, 800)

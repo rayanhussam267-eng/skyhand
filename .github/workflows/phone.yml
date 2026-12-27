@@ -1,0 +1,24 @@
+name: Phone APK
+on:
+  push:
+    paths: ["phone/**", ".github/workflows/phone.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.10.2' }
+      - run: gradle assembleDebug
+        working-directory: phone
+      - name: Publish to phone-apk branch
+        run: |
+          mkdir /tmp/out && cp phone/app/build/outputs/apk/debug/app-debug.apk /tmp/out/SkyHand-Phone.apk
+          cd /tmp/out && git init -q -b phone-apk && git add SkyHand-Phone.apk
+          git -c user.name=ci -c user.email=ci@localhost commit -qm "Phone APK from $GITHUB_SHA"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" phone-apk

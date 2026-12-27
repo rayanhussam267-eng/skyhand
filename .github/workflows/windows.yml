@@ -1,7 +1,7 @@
-name: Windows EXE
+name: Computer EXE
 on:
   push:
-    paths: ["desktop/**", ".github/workflows/windows.yml"]
+    paths: ["computer/**", ".github/workflows/windows.yml"]
   workflow_dispatch:
 permissions:
   contents: write
@@ -12,12 +12,12 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.11" }
-      - run: pip install -r desktop/requirements.txt pyinstaller
-      - run: pyinstaller --onefile --windowed --name SkyHand desktop/main.py
-      - name: Publish to desktop-exe branch
+      - run: pip install -r computer/requirements.txt pyinstaller
+      - run: pyinstaller --onefile --windowed --name SkyHand-Computer computer/main.py
+      - name: Publish to computer-exe branch
         shell: bash
         run: |
-          mkdir /tmp/out && cp dist/SkyHand.exe /tmp/out/
-          cd /tmp/out && git init -q -b desktop-exe && git add SkyHand.exe
-          git -c user.name=ci -c user.email=ci@localhost commit -qm "EXE from $GITHUB_SHA"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" desktop-exe
+          mkdir /tmp/out && cp dist/SkyHand-Computer.exe /tmp/out/
+          cd /tmp/out && git init -q -b computer-exe && git add SkyHand-Computer.exe
+          git -c user.name=ci -c user.email=ci@localhost commit -qm "Computer EXE from $GITHUB_SHA"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" computer-exe

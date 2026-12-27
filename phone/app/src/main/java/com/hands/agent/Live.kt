@@ -64,8 +64,8 @@ class Live(private val key: String, private val host: Host) {
     if (closed) return
     ready = false
     val request = Request.Builder()
-      .url("https://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent")
-      .header("x-goog-api-key", key).build()
+      .url("https://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=$key")
+      .build()
     socket = client.newWebSocket(request, object : WebSocketListener() {
       override fun onOpen(ws: WebSocket, response: Response) {
         val setup = host.setup().put("model", "models/${models[model]}")
