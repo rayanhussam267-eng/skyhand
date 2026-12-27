@@ -19,6 +19,11 @@ BG, SOFT, INK, MUTED, BROWN, LINE = "#FFFFFF", "#F7F3F0", "#1C1311", "#8D817B", 
 FONT = "Segoe UI"
 
 
+def rtl(text):
+    """Tk lays text out left to right, which misplaces Arabic punctuation and English words."""
+    return "\n".join("\u202b" + line + "\u202c" for line in text.split("\n"))
+
+
 def load():
     try:
         with open(CFG, encoding="utf-8") as f:
@@ -223,8 +228,8 @@ class App:
         box.delete("1.0", "end")
         for who, text in self.log or [["", "لسا ما في إشي. احكي معي أو اكتبلي."]]:
             if who:
-                box.insert("end", who + "\n", "who")
-            box.insert("end", text + "\n", "said")
+                box.insert("end", rtl(who) + "\n", "who")
+            box.insert("end", rtl(text) + "\n", "said")
         box.config(state="disabled")
         box.see("end")
 
@@ -263,7 +268,7 @@ class App:
         entry = tk.Entry(w, width=38, bg=SOFT, fg=INK, insertbackground=INK, relief="flat",
                          justify="right", font=(FONT, 12))
         entry.pack(ipady=8)
-        tk.Label(w, text="شو بدك أعمل؟   Enter للإرسال  •  Esc للإغلاق", bg=BG, fg=MUTED, font=(FONT, 9)).pack(pady=(8, 0))
+        tk.Label(w, text=rtl("شو بدك أعمل؟   Enter للإرسال  •  Esc للإغلاق"), bg=BG, fg=MUTED, font=(FONT, 9)).pack(pady=(8, 0))
 
         def close(_=None):
             w.destroy()
@@ -300,7 +305,7 @@ class App:
         if self.answer:
             self.answer(False)
         w = self.ask_win = self.dialog("SkyHand")
-        tk.Label(w, text=question, bg=BG, fg=INK, font=(FONT, 13), wraplength=380, justify="right").pack(pady=(4, 16))
+        tk.Label(w, text=rtl(question), bg=BG, fg=INK, font=(FONT, 13), wraplength=380, justify="right").pack(pady=(4, 16))
         row = tk.Frame(w, bg=BG)
         row.pack()
 
@@ -333,9 +338,9 @@ class App:
         w.logo = ImageTk.PhotoImage(art.app_icon(52))
         tk.Label(head, image=w.logo, bg=BG).pack(side="right")
         tk.Label(head, text="SkyHand", bg=BG, fg=INK, font=(FONT, 18, "bold")).pack(side="right", padx=10)
-        label("اكبس على المؤشر: تشغيل وإيقاف  •  كبسة يمين: القائمة\n"
-              "Ctrl+Space: احكي أو اكتب  •  Esc: وقف اللي بعمله\n"
-              "Ctrl+Alt+Space: كتم المايك  •  Ctrl+Alt+X: إيقاف", MUTED, 10, (4, 4))
+        label(rtl("اكبس على المؤشر: تشغيل وإيقاف  •  كبسة يمين: القائمة\n"
+                  "Ctrl+Space: احكي أو اكتب  •  Esc: وقف اللي بعمله\n"
+                  "Ctrl+Alt+Space: كتم المايك  •  Ctrl+Alt+X: إيقاف"), MUTED, 10, (4, 4))
         fields = {}
         for key, text in (("key", "مفتاح Gemini"), ("name", "اسم المساعد")):
             label(text)
