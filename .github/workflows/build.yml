@@ -1,5 +1,7 @@
 name: APK
 on: [push, workflow_dispatch]
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -18,3 +20,9 @@ jobs:
       - run: gradle assembleDebug
       - uses: actions/upload-artifact@v4
         with: { name: SkyHand, path: app/build/outputs/apk/debug/app-debug.apk }
+      - name: Publish to skyhand-apk branch
+        run: |
+          mkdir /tmp/out && cp app/build/outputs/apk/debug/app-debug.apk /tmp/out/SkyHand-Phone.apk
+          cd /tmp/out && git init -q -b skyhand-apk && git add SkyHand-Phone.apk
+          git -c user.name=ci -c user.email=ci@localhost commit -qm "APK from $GITHUB_SHA"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" skyhand-apk
