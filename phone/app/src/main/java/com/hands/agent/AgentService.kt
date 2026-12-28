@@ -27,7 +27,7 @@ import java.net.URL
 import java.util.concurrent.*
 import javax.net.ssl.HttpsURLConnection
 
-val THEMES = listOf(intArrayOf(0xFFFFFFFF.toInt(), 0xFFFFF4EE.toInt(), 0xFFFFFFFF.toInt(), 0xFFF3F1FF.toInt()))
+val THEMES = listOf(intArrayOf(0xFF132450.toInt(), 0xFF0E1B3D.toInt(), 0xFF162A5C.toInt(), 0xFF0B1636.toInt()))
 
 // shortcut: word matching on the button's own label; an unlabelled icon outside the phone apps still relies on the model asking
 fun riskKind(label: String): String? {
@@ -520,7 +520,7 @@ class AgentService : AccessibilityService() {
 
   private fun ring(x: Float, y: Float, ms: Long) = ui.post {
     val size = dp(56)
-    val v = View(this).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0x5533231D); setStroke(dp(3), Color.WHITE) } }
+    val v = View(this).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0x553566E0); setStroke(dp(3), Color.WHITE) } }
     val p = WindowManager.LayoutParams(size, size, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
       WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
         WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, PixelFormat.TRANSLUCENT)
@@ -542,7 +542,7 @@ class AgentService : AccessibilityService() {
   private fun card(t: String) = ui.post {
     cardView?.let { if (it.isAttachedToWindow) wm.removeView(it) }
     val v = TextView(this).apply { text = t; maxWidth = dp(240); textSize = 14f; setTextColor(Ui.INK); elevation = dp(6).toFloat(); setPadding(dp(18), dp(14), dp(18), dp(14)); maxLines = 12
-      background = GradientDrawable().apply { setColor(0xFAFFFFFF.toInt()); cornerRadius = dp(28).toFloat(); setStroke(dp(1), Ui.LINE) } }
+      background = GradientDrawable().apply { setColor(0xF5132246.toInt()); cornerRadius = dp(28).toFloat(); setStroke(dp(1), Ui.LINE) } }
     v.setOnClickListener { if (v.isAttachedToWindow) wm.removeView(v) }
     val p = overlay(-2, -2, false); p.gravity = Gravity.TOP or Gravity.LEFT
     cardView = v; cardLp = p; place(v, p); wm.addView(v, p)
@@ -776,7 +776,7 @@ class AgentService : AccessibilityService() {
     val answer = LinkedBlockingQueue<Boolean>(1)
     var d: AlertDialog? = null
     ui.post {
-      d = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert).setMessage(q).setCancelable(false)
+      d = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setMessage(q).setCancelable(false)
         .setPositiveButton("نعم") { _, _ -> answer.offer(true) }
         .setNegativeButton("لا") { _, _ -> answer.offer(false) }.create()
       d!!.window!!.setType(WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY)

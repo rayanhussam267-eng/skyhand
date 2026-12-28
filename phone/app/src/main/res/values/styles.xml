@@ -1,12 +1,12 @@
 <resources>
-  <style name="App" parent="android:Theme.DeviceDefault.Light.NoActionBar">
+  <style name="App" parent="android:Theme.DeviceDefault.NoActionBar">
     <item name="android:windowShowWallpaper">true</item>
     <item name="android:windowBackground">@drawable/glass</item>
     <item name="android:statusBarColor">@android:color/transparent</item>
     <item name="android:navigationBarColor">@android:color/transparent</item>
-    <item name="android:windowLightStatusBar">true</item>
-    <item name="android:windowLightNavigationBar">true</item>
-    <item name="android:colorAccent">#33231D</item>
-    <item name="android:colorControlActivated">#33231D</item>
+    <item name="android:windowLightStatusBar">false</item>
+    <item name="android:windowLightNavigationBar">false</item>
+    <item name="android:colorAccent">#6E9BFF</item>
+    <item name="android:colorControlActivated">#6E9BFF</item>
   </style>
 </resources>

@@ -148,9 +148,9 @@ class ChatActivity : Activity() {
       } else {
         val language = piece.substringBefore('\n', "").trim()
         val code = (if (piece.contains('\n')) piece.substringAfter('\n') else piece).trimEnd()
-        val card = column().apply { background = shape(0xFF211712.toInt(), 16); setPadding(dp(14), dp(8), dp(14), dp(12)); layoutDirection = View.LAYOUT_DIRECTION_LTR }
-        card.addView(label("نسخ" + if (language.isEmpty()) "" else "   $language", 12f, 0xFFCDBBB2.toInt()).apply { setPadding(0, dp(4), 0, dp(8)); setOnClickListener { copy(code) } })
-        card.addView(sideways(label(code, textSize - 3, 0xFFFFF6F1.toInt()).apply { typeface = Typeface.MONOSPACE; textDirection = View.TEXT_DIRECTION_LTR; setHorizontallyScrolling(true); setPadding(0, 0, dp(16), 0) }))
+        val card = column().apply { background = shape(0xFF030814.toInt(), 16); setPadding(dp(14), dp(8), dp(14), dp(12)); layoutDirection = View.LAYOUT_DIRECTION_LTR }
+        card.addView(label("نسخ" + if (language.isEmpty()) "" else "   $language", 12f, 0xFFA9B6D6.toInt()).apply { setPadding(0, dp(4), 0, dp(8)); setOnClickListener { copy(code) } })
+        card.addView(sideways(label(code, textSize - 3, 0xFFF1F5FF.toInt()).apply { typeface = Typeface.MONOSPACE; textDirection = View.TEXT_DIRECTION_LTR; setHorizontallyScrolling(true); setPadding(0, 0, dp(16), 0) }))
         box.addView(card, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, dp(8), 0, dp(8)) })
       }
     }

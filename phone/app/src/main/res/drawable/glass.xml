@@ -1,4 +1,4 @@
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
-  <!-- see-through: the phone's wallpaper shows behind, washed enough to keep text readable -->
-  <gradient android:angle="270" android:startColor="#B8FFF1E8" android:centerColor="#C7F1EEFF" android:endColor="#DEFFFFFF"/>
+  <!-- deep blue, only a hint of the wallpaper behind it -->
+  <gradient android:angle="270" android:startColor="#F2142755" android:centerColor="#F20B1636" android:endColor="#F5060C1F"/>
 </shape>

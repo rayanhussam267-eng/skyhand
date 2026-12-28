@@ -38,7 +38,7 @@ class MainActivity : Activity() {
   private fun refresh() {
     ready.removeAllViews()
     fun missing(t: String, button: String, fix: () -> Unit) {
-      val card = column().apply { background = shape(0xFFFFF1EC.toInt(), 20); setPadding(dp(16), dp(14), dp(16), dp(14)) }
+      val card = column().apply { background = shape(0x33FF7A59, 20); setPadding(dp(16), dp(14), dp(16), dp(14)) }
       card.addView(wide(label(t, 14f)))
       card.addView(wide(pill(button, true) { fix() }, 0))
       ready.addView(wide(card))
@@ -197,7 +197,7 @@ class MainActivity : Activity() {
     val card = column().apply { background = shape(Ui.GLASS, 28); setPadding(dp(16), dp(8), dp(16), dp(16)) }
     val hero = FrameLayout(this)
     hero.addView(View(this).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL
-      gradientType = GradientDrawable.RADIAL_GRADIENT; gradientRadius = dp(90).toFloat(); colors = intArrayOf(0x99FFB59A.toInt(), 0x00FFB59A) } },
+      gradientType = GradientDrawable.RADIAL_GRADIENT; gradientRadius = dp(90).toFloat(); colors = intArrayOf(0x996E9BFF.toInt(), 0x006E9BFF) } },
       FrameLayout.LayoutParams(dp(180), dp(180), Gravity.CENTER))
     val face = Cursor(this).apply { setOnClickListener { startActivity(Intent(this@MainActivity, ChatActivity::class.java)) } }
     hero.addView(face, FrameLayout.LayoutParams(dp(120), dp(120), Gravity.CENTER))
