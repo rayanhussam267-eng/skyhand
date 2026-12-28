@@ -29,7 +29,7 @@ object Ui {
 fun Context.dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
 fun Context.shape(fill: Int, radius: Int = 18, stroke: Int = 0) = GradientDrawable().apply {
-  setColor(fill); cornerRadius = dp(radius).toFloat(); if (stroke != 0) setStroke(dp(1), stroke)
+  setColor(fill); cornerRadius = dp(radius) * 1.5f; if (stroke != 0) setStroke(dp(1), stroke)
 }
 
 fun Context.tappable(fill: Int, radius: Int = 18, stroke: Int = 0) =

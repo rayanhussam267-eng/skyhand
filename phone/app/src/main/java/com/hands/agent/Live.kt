@@ -79,7 +79,7 @@ class Live(private val key: String, private val host: Host) {
           .put("contextWindowCompression", JSONObject().put("slidingWindow", JSONObject()))
           .put("sessionResumption", JSONObject().apply { resume?.let { put("handle", it) } })
         // answer sooner after the user stops talking
-        if (!plain) setup.put("realtimeInputConfig", JSONObject().put("automaticActivityDetection", JSONObject().put("silenceDurationMs", 450)))
+        if (!plain) setup.put("realtimeInputConfig", JSONObject().put("automaticActivityDetection", JSONObject().put("silenceDurationMs", 380)))
         if (flat) setup.optJSONObject("generationConfig")?.let { g ->
           g.keys().asSequence().toList().forEach { setup.put(it, g.get(it)) }; setup.remove("generationConfig") }
         ws.send(JSONObject().put("setup", setup).toString())

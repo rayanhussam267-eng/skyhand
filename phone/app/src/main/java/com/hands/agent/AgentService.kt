@@ -283,7 +283,7 @@ class AgentService : AccessibilityService() {
           else -> act(name, args)
         }
         if (name != "look" && name != "tap" && name != "swipe" && name != "open_app" && name != "open_url" && name != "back" && name != "home") return result to null
-        if (name != "look") Thread.sleep(350)
+        if (name != "look") Thread.sleep(250)
         val picture = shot().optJSONObject("inlineData")?.getString("data")
         return "$result\n${screen().getString("text")}" to picture
       }
@@ -542,7 +542,7 @@ class AgentService : AccessibilityService() {
   private fun card(t: String) = ui.post {
     cardView?.let { if (it.isAttachedToWindow) wm.removeView(it) }
     val v = TextView(this).apply { text = t; maxWidth = dp(240); textSize = 14f; setTextColor(Ui.INK); elevation = dp(6).toFloat(); setPadding(dp(18), dp(14), dp(18), dp(14)); maxLines = 12
-      background = GradientDrawable().apply { setColor(0xFAFFFFFF.toInt()); cornerRadius = dp(20).toFloat(); setStroke(dp(2), Ui.BROWN) } }
+      background = GradientDrawable().apply { setColor(0xFAFFFFFF.toInt()); cornerRadius = dp(28).toFloat(); setStroke(dp(1), Ui.LINE) } }
     v.setOnClickListener { if (v.isAttachedToWindow) wm.removeView(v) }
     val p = overlay(-2, -2, false); p.gravity = Gravity.TOP or Gravity.LEFT
     cardView = v; cardLp = p; place(v, p); wm.addView(v, p)
@@ -560,7 +560,7 @@ class AgentService : AccessibilityService() {
     val p = pointerLp
     if (p != null) {
       if (!away) { homeX = p.x; homeY = p.y; away = true }
-      glide(x.toInt() - dp(9), y.toInt() - dp(7))
+      glide(x.toInt() - dp(11), y.toInt() - dp(10))
     }
   }
   private fun glide(tx: Int, ty: Int) {
@@ -690,7 +690,7 @@ class AgentService : AccessibilityService() {
       }
     }
     if (touch) { ui.post { flag(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE, true); through(true) }; Thread.sleep(60) }
-    if (name == "tap" || name == "long_press") { arrow(x("x"), y("y")); Thread.sleep(160); ring(x("x"), y("y"), 350) }
+    if (name == "tap" || name == "long_press") { arrow(x("x"), y("y")); Thread.sleep(110); ring(x("x"), y("y"), 350) }
     val ok = when (name) {
       "point" -> { ring(x("x"), y("y"), 5000); say(a.getString("text")); voice?.join(); true }
       "remember" -> { prefs.edit().putString("facts", (prefs.getString("facts", "") + "; " + a.getString("fact")).takeLast(1500)).apply(); true }
