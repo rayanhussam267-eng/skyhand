@@ -187,7 +187,7 @@ class ChatActivity : Activity() {
     ideas.chunked(2).forEach { pair ->
       val row = LinearLayout(this)
       pair.forEach { (color, name, start) ->
-        val tile = column().apply { background = tappable(Ui.SOFT, 20); setPadding(dp(14), dp(12), dp(14), dp(12))
+        val tile = column().apply { background = tappable(Ui.GLASS, 20); setPadding(dp(14), dp(12), dp(14), dp(12))
           setOnClickListener {
             if (start.isEmpty()) pickAttachment()
             else if (start.endsWith("؟")) { input.setText(start); send() }
@@ -615,7 +615,7 @@ class ChatActivity : Activity() {
   override fun onDestroy() { stopAnswer(); tts?.shutdown(); super.onDestroy() }
 
   private fun circle(t: String, size: Float, click: () -> Unit) = label(t, size).apply {
-    gravity = Gravity.CENTER; background = tappable(Ui.SOFT, 21); setOnClickListener { click() }
+    gravity = Gravity.CENTER; background = tappable(Ui.GLASS, 21); setOnClickListener { click() }
     layoutParams = LinearLayout.LayoutParams(dp(42), dp(42)).apply { setMargins(dp(3), 0, dp(3), 0) }
   }
 
@@ -623,7 +623,7 @@ class ChatActivity : Activity() {
     super.onCreate(b)
     // chats used to live with the settings; move them once
     settings.getString("chats", null)?.let { saved.edit().putString("chats", it).apply(); settings.edit().remove("chats").apply() }
-    val root = column().apply { layoutDirection = View.LAYOUT_DIRECTION_RTL; setBackgroundColor(Ui.WHITE); fitBars(12, 6, 8) }
+    val root = column().apply { layoutDirection = View.LAYOUT_DIRECTION_RTL; fitBars(12, 6, 8) }
 
     val top = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_RTL }
     top.addView(Cursor(this), LinearLayout.LayoutParams(dp(46), dp(46)))
@@ -659,13 +659,13 @@ class ChatActivity : Activity() {
     chips = LinearLayout(this)
     root.addView(sideways(chips))
 
-    val bar = LinearLayout(this).apply { gravity = Gravity.BOTTOM; background = shape(Ui.SOFT, 28, Ui.LINE); setPadding(dp(4), dp(4), dp(4), dp(4)) }
+    val bar = LinearLayout(this).apply { gravity = Gravity.BOTTOM; background = shape(Ui.GLASS, 28); setPadding(dp(4), dp(4), dp(4), dp(4)) }
     bar.addView(circle("＋", 22f) { pickAttachment() })
     input = EditText(this).apply { hint = "اسأل أي إشي"; setTextColor(Ui.INK); setHintTextColor(Ui.MUTED); background = null
       setPadding(dp(8), dp(9), dp(8), dp(9)); textSize = 16f; maxLines = 6 }
     bar.addView(input, LinearLayout.LayoutParams(0, -2, 1f))
     val mic = ImageView(this).apply { setImageResource(R.drawable.ic_mic); scaleType = ImageView.ScaleType.CENTER
-      background = tappable(Ui.SOFT, 21); contentDescription = "تسجيل صوت"; setOnClickListener {
+      background = tappable(Ui.GLASS, 21); contentDescription = "تسجيل صوت"; setOnClickListener {
         try { startActivityForResult(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar"), 1) }
         catch (e: ActivityNotFoundException) { toast("ما في خدمة صوت") } } }
     bar.addView(mic, LinearLayout.LayoutParams(dp(42), dp(42)))

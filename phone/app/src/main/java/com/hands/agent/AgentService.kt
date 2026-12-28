@@ -435,14 +435,14 @@ class AgentService : AccessibilityService() {
       var go = true
       calls.forEachIndexed { i, c ->
         if (Thread.interrupted()) throw InterruptedException()
-        if (i > 0 && go) Thread.sleep(400)
+        if (i > 0 && go) Thread.sleep(250)
         val result = if (go) act(c.getString("name"), c.optJSONObject("args") ?: JSONObject()) else "skipped"
         go = go && (result == "done" || result == "user approved" || c.getString("name") == "search_web")
         val r = JSONObject().put("name", c.getString("name")).put("response", JSONObject().put("result", result))
         if (c.has("id")) r.put("id", c.getString("id"))
         out.put(JSONObject().put("functionResponse", r))
       }
-      Thread.sleep(300)
+      Thread.sleep(200)
       dropImages(history)
       history.put(user(out.put(shot()).put(screen())))
     }

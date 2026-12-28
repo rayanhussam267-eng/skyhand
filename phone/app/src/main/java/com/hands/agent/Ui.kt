@@ -18,7 +18,8 @@ object Ui {
   val BROWN = 0xFF33231D.toInt()
   val SOFT = 0xFFF7F3F0.toInt()
   val LINE = 0xFFEBE3DD.toInt()
-  val MUTED = 0xFF8D817B.toInt()
+  val MUTED = 0xFF5F534E.toInt()
+  val GLASS = 0x99FFFFFF.toInt()                 // frosted cards over the wallpaper
   val CORAL = 0xFFFF7A59.toInt()
   val VIOLET = 0xFF7C6CF2.toInt()
   val SKY = 0xFF3DBBEA.toInt()
@@ -29,7 +30,8 @@ object Ui {
 fun Context.dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
 fun Context.shape(fill: Int, radius: Int = 18, stroke: Int = 0) = GradientDrawable().apply {
-  setColor(fill); cornerRadius = dp(radius) * 1.5f; if (stroke != 0) setStroke(dp(1), stroke)
+  setColor(fill); cornerRadius = dp(radius) * 1.5f
+  if (fill == Ui.GLASS) setStroke(dp(1), 0xCCFFFFFF.toInt()) else if (stroke != 0) setStroke(dp(1), stroke)
 }
 
 fun Context.tappable(fill: Int, radius: Int = 18, stroke: Int = 0) =
@@ -44,7 +46,7 @@ fun Context.label(t: CharSequence, size: Float, color: Int = Ui.INK, bold: Boole
 fun Context.pill(t: String, dark: Boolean = false, size: Float = 14f, click: (TextView) -> Unit = {}) =
   label(t, size, if (dark) Ui.WHITE else Ui.INK, dark).apply {
     gravity = Gravity.CENTER; setPadding(dp(14), dp(10), dp(14), dp(10))
-    background = tappable(if (dark) Ui.BROWN else Ui.WHITE, 22, if (dark) 0 else Ui.LINE)
+    background = tappable(if (dark) Ui.BROWN else Ui.GLASS, 22, if (dark) 0 else Ui.LINE)
     setOnClickListener { click(this) }
   }
 

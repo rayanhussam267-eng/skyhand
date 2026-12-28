@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.provider.Settings
 import android.view.*
@@ -163,68 +164,79 @@ class MainActivity : Activity() {
       }.setNegativeButton("إلغاء", null).show()
   }
 
+  /** Three round-cornered glass tiles in a row: a colored mark and a short name. */
   private fun grid(items: List<Triple<Int, String, () -> Unit>>): LinearLayout {
     val box = column()
-    items.chunked(2).forEach { pair ->
+    items.chunked(3).forEach { three ->
       val row = LinearLayout(this)
-      pair.forEach { (color, name, click) ->
-        val tile = column().apply { background = tappable(Ui.SOFT, 22); setPadding(dp(16), dp(14), dp(16), dp(14)); setOnClickListener { click() } }
-        tile.addView(View(this).apply { background = shape(color, 6) }, LinearLayout.LayoutParams(dp(12), dp(12)).apply { bottomMargin = dp(10) })
-        tile.addView(label(name, 14f, Ui.INK, true))
-        row.addView(tile, LinearLayout.LayoutParams(0, -1, 1f).apply { setMargins(dp(5), 0, dp(5), 0) })
+      three.forEach { (color, name, click) ->
+        val tile = column().apply { gravity = Gravity.CENTER; background = tappable(Ui.GLASS, 22)
+          setPadding(dp(6), dp(14), dp(6), dp(12)); setOnClickListener { click() } }
+        val mark = View(this).apply { background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Ui.WHITE, color)).apply { shape = GradientDrawable.OVAL } }
+        tile.addView(mark, LinearLayout.LayoutParams(dp(30), dp(30)).apply { bottomMargin = dp(8) })
+        tile.addView(label(name, 12.5f, Ui.INK, true).apply { gravity = Gravity.CENTER })
+        row.addView(tile, LinearLayout.LayoutParams(0, -1, 1f).apply { setMargins(dp(4), 0, dp(4), 0) })
       }
-      box.addView(wide(row))
+      box.addView(wide(row, 8))
     }
     return box
   }
 
   override fun onCreate(b: Bundle?) {
     super.onCreate(b)
-    val root = column().apply { layoutDirection = View.LAYOUT_DIRECTION_RTL; fitBars(18, 8, 24) }
+    val root = column().apply { layoutDirection = View.LAYOUT_DIRECTION_RTL; fitBars(16, 8, 24) }
     fun add(v: View, gap: Int = 10) = root.addView(wide(v, gap))
-    fun heading(t: String) = add(label(t, 17f, Ui.INK, true).apply { setPadding(dp(4), dp(14), dp(4), 0) })
+    fun heading(t: String) = add(label(t, 16f, Ui.INK, true).apply { setPadding(dp(8), dp(12), dp(8), 0) }, 8)
+    val myName = prefs.getString("name", null)?.ifBlank { null } ?: "سكاي"
 
+    val top = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+    top.addView(label("SkyHand", 20f, Ui.INK, true), LinearLayout.LayoutParams(0, -2, 1f))
+    top.addView(pill("الإعدادات", false, 13f) { settingsDialog() })
+    add(top, 12)
+
+    val card = column().apply { background = shape(Ui.GLASS, 28); setPadding(dp(16), dp(8), dp(16), dp(16)) }
     val hero = FrameLayout(this)
+    hero.addView(View(this).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL
+      gradientType = GradientDrawable.RADIAL_GRADIENT; gradientRadius = dp(90).toFloat(); colors = intArrayOf(0x99FFB59A.toInt(), 0x00FFB59A) } },
+      FrameLayout.LayoutParams(dp(180), dp(180), Gravity.CENTER))
     val face = Cursor(this).apply { setOnClickListener { startActivity(Intent(this@MainActivity, ChatActivity::class.java)) } }
-    hero.addView(face, FrameLayout.LayoutParams(dp(150), dp(150), Gravity.CENTER))
-    bob = android.animation.ObjectAnimator.ofFloat(face, "translationY", -dp(8).toFloat(), dp(8).toFloat()).apply {
+    hero.addView(face, FrameLayout.LayoutParams(dp(120), dp(120), Gravity.CENTER))
+    bob = android.animation.ObjectAnimator.ofFloat(face, "translationY", -dp(6).toFloat(), dp(6).toFloat()).apply {
       duration = 1800; repeatCount = -1; repeatMode = android.animation.ValueAnimator.REVERSE; start() }
-    root.addView(hero, LinearLayout.LayoutParams(-1, dp(220)))
-
+    card.addView(hero, LinearLayout.LayoutParams(-1, dp(170)))
     val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
-    add(label(if (hour in 5..11) "صباح الخير" else if (hour in 12..17) "نهارك سعيد" else "مساء الخير", 15f, Ui.MUTED).apply { gravity = Gravity.CENTER }, 2)
-    add(label("أنا ${prefs.getString("name", null)?.ifBlank { null } ?: "سكاي"}، شو بدك أعمل؟", 24f, Ui.INK, true).apply { gravity = Gravity.CENTER }, 16)
-
-    add(pill("افتح الدردشة", true, 17f) { startActivity(Intent(this, ChatActivity::class.java)) })
-    power = pill(powerText(), false, 15f) {
+    val hello = if (hour in 5..11) "صباح الخير" else if (hour in 12..17) "نهارك سعيد" else "مساء الخير"
+    card.addView(wide(label("$hello، أنا $myName", 14f, Ui.MUTED).apply { gravity = Gravity.CENTER }, 2))
+    card.addView(wide(label("شو بدك أعمل؟", 26f, Ui.INK, true).apply { gravity = Gravity.CENTER }, 14))
+    card.addView(wide(pill("اسأل أو اكتب طلبك", true, 16f) { startActivity(Intent(this, ChatActivity::class.java)) }, 8))
+    power = pill(powerText(), false, 14f) {
       prefs.edit().putBoolean("on", !prefs.getBoolean("on", true)).apply(); paintPower() }
-    add(power, 14)
+    card.addView(wide(power, 0))
+    add(card, 12)
 
     ready = column(); add(ready, 0)
 
     heading("أوامر بكبسة")
     add(grid(listOf(
-      Triple(Ui.SUN, "شغّل الفلاش", { run("شغل الفلاش") }),
-      Triple(Ui.CORAL, "افتح يوتيوب", { run("افتح يوتيوب") }),
-      Triple(Ui.VIOLET, "منبّه عالسبعة", { run("حطلي منبه عالسبعة الصبح") }),
-      Triple(Ui.SKY, "صوّر الشاشة", { run("صور الشاشة") }),
-      Triple(0xFF3CB878.toInt(), "كم البطارية", { run("كم البطارية") }),
+      Triple(Ui.SUN, "الفلاش", { run("شغل الفلاش") }),
+      Triple(Ui.CORAL, "يوتيوب", { run("افتح يوتيوب") }),
+      Triple(Ui.VIOLET, "منبّه 7", { run("حطلي منبه عالسبعة الصبح") }),
+      Triple(Ui.SKY, "لقطة شاشة", { run("صور الشاشة") }),
+      Triple(0xFF3CB878.toInt(), "البطارية", { run("كم البطارية") }),
       Triple(Ui.PINK, "الإشعارات", { run("الإشعارات") }))), 0)
 
     heading("أوامري الخاصة")
     mine = column(); add(mine, 0)
 
     heading("المزيد")
-    add(grid(listOf(
-      Triple(Ui.VIOLET, "ذاكرتي", { memoryDialog() }),
-      Triple(Ui.BROWN, "الإعدادات", { settingsDialog() }))))
+    add(pill("اللي بتذكّره عني", false) { memoryDialog() }, 10)
 
     add(label("على الشاشة: كبسة على المؤشر بتشغّل الصوت، كبسة طويلة بتفتح الكتابة.", 12f, Ui.MUTED).apply { gravity = Gravity.CENTER })
 
     setContentView(ScrollView(this).apply { addView(root); isVerticalScrollBarEnabled = false })
     if (b == null) for (i in 1 until root.childCount) root.getChildAt(i).apply {
-      alpha = 0f; translationY = dp(24).toFloat()
-      animate().alpha(1f).translationY(0f).setStartDelay(i * 40L).setDuration(320).start()
+      alpha = 0f; translationY = dp(14).toFloat()
+      animate().alpha(1f).translationY(0f).setStartDelay(i * 20L).setDuration(200).start()
     }
     refresh()
   }
