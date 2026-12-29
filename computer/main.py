@@ -53,7 +53,7 @@ def recolor(name):
 def starts_with_windows(value=None):
     """Reads, or with True/False sets, whether the packaged app starts when you sign in."""
     import winreg
-    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, STARTUP, 0, winreg.KEY_ALL_ACCESS) as k:
+    with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, STARTUP, 0, winreg.KEY_ALL_ACCESS) as k:  # may not exist yet
         if value is True:
             winreg.SetValueEx(k, "SkyHand", 0, winreg.REG_SZ, f'"{sys.executable}"')
         elif value is False:
