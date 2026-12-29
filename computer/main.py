@@ -18,7 +18,7 @@ DEFAULTS = {"key": "", "name": "سكاي", "voice": "Sulafat", "wake": False, "m
             "headphones": False, "barge": True, "follow": False, "pos": None, "speed": "عادي",
             "theme": "أزرق", "font": "عادي", "pointer": "كريستالي", "pointer_color": "أزرق", "size": "وسط",
             "opacity": "واضح", "halo": True, "dialect": "شامي", "length": "حسب السؤال", "tone": "ودود",
-            "mode": "تلقائي", "web": True, "chat": []}
+            "mode": "تلقائي", "web": True, "winlang": "تلقائي", "chat": []}
 FONTS = {"صغير": -1, "عادي": 0, "كبير": 2, "كبير جداً": 4}
 BG, SOFT, INK, MUTED, ACCENT, LINE, ON_ACCENT = "#0A1022", "#17233F", "#F8FAFC", "#94A3B8", "#38BDF8", "#24355C", "#040711"
 STARTUP = r"Software\Microsoft\Windows\CurrentVersion\Run"
@@ -563,6 +563,7 @@ class App:
         entry(left, "key", "مفتاح Gemini")
         entry(left, "name", "اسم المساعد")
         title(left, "🔊 الصوت والمحادثة")
+        row(left, "winlang", "لغة الويندوز", ["تلقائي", "عربي", "إنجليزي"])
         row(left, "voice", "الصوت", theme.VOICES)
         row(left, "dialect", "اللهجة", list(theme.DIALECTS))
         row(left, "length", "طول الرد", list(theme.LENGTHS))
@@ -589,7 +590,7 @@ class App:
             self.pointer.say(self.cfg["name"], "مسحت الذاكرة", 2.5)
 
         def apply():
-            before = [self.cfg[k] for k in ("key", "name", "voice", "dialect", "length", "tone", "wake")]
+            before = [self.cfg[k] for k in ("key", "name", "voice", "dialect", "length", "tone", "wake", "winlang")]
             for k, var in fields.items():
                 self.cfg[k] = var.get().strip() or self.cfg[k]
             for k, var in checks.items():
@@ -607,7 +608,7 @@ class App:
                 self.chat_win.destroy()
                 self.show_chat()
             # a new look must not cut the call; a new voice or key has to
-            changed = before != [self.cfg[k] for k in ("key", "name", "voice", "dialect", "length", "tone", "wake")]
+            changed = before != [self.cfg[k] for k in ("key", "name", "voice", "dialect", "length", "tone", "wake", "winlang")]
             if self.cfg["key"] and (changed or not self.session):
                 self.stop()
                 self.start()
@@ -616,7 +617,7 @@ class App:
         foot.pack(fill="x", pady=(14, 0))
         button(foot, "حفظ", apply, ACCENT, ON_ACCENT).pack(side="right")
         button(foot, "امسح الذاكرة", clear).pack(side="left")
-        tk.Label(foot, text=rtl("المطوّر: ريان  •  الإصدار 2.1"), bg=BG, fg=MUTED, font=(FONT, 9)).pack()
+        tk.Label(foot, text=rtl("المطوّر: ريان  •  الإصدار 2.2"), bg=BG, fg=MUTED, font=(FONT, 9)).pack()
         self.place(w)
         w.focus_force()
 
