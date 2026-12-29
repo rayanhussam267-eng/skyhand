@@ -18,7 +18,7 @@ DEFAULTS = {"key": "", "name": "سكاي", "voice": "Sulafat", "wake": False, "m
             "headphones": False, "barge": True, "follow": False, "pos": None, "speed": "عادي",
             "theme": "أزرق", "font": "عادي", "pointer": "كريستالي", "pointer_color": "أزرق", "size": "وسط",
             "opacity": "واضح", "halo": True, "dialect": "شامي", "length": "حسب السؤال", "tone": "ودود",
-            "mode": "تلقائي", "web": True, "winlang": "تلقائي", "chat": []}
+            "mode": "تلقائي", "web": True, "winlang": "تلقائي", "round": 30, "chat": []}
 FONTS = {"صغير": -1, "عادي": 0, "كبير": 2, "كبير جداً": 4}
 BG, SOFT, INK, MUTED, ACCENT, LINE, ON_ACCENT = "#0A1022", "#17233F", "#F8FAFC", "#94A3B8", "#38BDF8", "#24355C", "#040711"
 STARTUP = r"Software\Microsoft\Windows\CurrentVersion\Run"
@@ -551,6 +551,10 @@ class App:
         row(right, "opacity", "الشفافية", list(theme.OPACITY))
         row(right, "speed", "السرعة", list(live.SPEEDS))
         check(right, "halo", "هالة ودوائر حواليه")
+        tk.Label(right, text=rtl("حدّة زوايا الكريستالي (يمين = أنعم)"), bg=BG, fg=MUTED, font=(FONT, 10)).pack(anchor="e")
+        fields["round"] = tk.IntVar(value=self.cfg["round"])
+        tk.Scale(right, variable=fields["round"], from_=0, to=100, orient="horizontal", showvalue=False, bg=ACCENT,
+                 troughcolor=SOFT, highlightthickness=0, bd=0, length=170).pack(anchor="e")
         check(right, "follow", "المؤشر يمشي مع الماوس")
         title(right, "🎨 الشكل")
         row(right, "theme", "لون التطبيق", theme.COLORS)
@@ -576,11 +580,12 @@ class App:
         def preview(*_):
             size = theme.SIZES[fields["size"].get()]
             frame = art.cursor_frame(size, 0.4, "listening", 2, None, theme.POINTERS.index(fields["pointer"].get()),
-                                     fields["pointer_color"].get(), checks["halo"].get())
+                                     fields["pointer_color"].get(), checks["halo"].get(),
+                                     fields["round"].get())
             w.preview_image = ImageTk.PhotoImage(frame)
             w.preview.config(image=w.preview_image)
 
-        for var in (fields["pointer"], fields["pointer_color"], fields["size"], checks["halo"]):
+        for var in (fields["pointer"], fields["pointer_color"], fields["size"], checks["halo"], fields["round"]):
             var.trace_add("write", preview)
         preview()
 
@@ -592,7 +597,8 @@ class App:
         def apply():
             before = [self.cfg[k] for k in ("key", "name", "voice", "dialect", "length", "tone", "wake", "winlang")]
             for k, var in fields.items():
-                self.cfg[k] = var.get().strip() or self.cfg[k]
+                value = var.get()
+                self.cfg[k] = value.strip() or self.cfg[k] if isinstance(value, str) else value
             for k, var in checks.items():
                 if k == "startup":
                     starts_with_windows(var.get())
@@ -617,7 +623,7 @@ class App:
         foot.pack(fill="x", pady=(14, 0))
         button(foot, "حفظ", apply, ACCENT, ON_ACCENT).pack(side="right")
         button(foot, "امسح الذاكرة", clear).pack(side="left")
-        tk.Label(foot, text=rtl("المطوّر: ريان  •  الإصدار 2.2"), bg=BG, fg=MUTED, font=(FONT, 9)).pack()
+        tk.Label(foot, text=rtl("المطوّر: ريان  •  الإصدار 2.3"), bg=BG, fg=MUTED, font=(FONT, 9)).pack()
         self.place(w)
         w.focus_force()
 
@@ -712,6 +718,13 @@ def selftest(folder):
         shot("9-settings-purple")
         app.settings_win.destroy()
         check("new pointer look is applied", pointer.size == int(104 * pointer.scale) and pointer.style == 4)
+        app.cfg.update(pointer="أسود بوجه", pointer_color="وردي", round=100)
+        pointer.dress(app.cfg)
+        pointer.point(200, 150)
+        pump(0.25)
+        check("the pointer leaves a trail while it moves", len(pointer.tail) > 1)
+        shot("10-trail")
+        pump(2.0)
         app.cfg["key"] = ""
         app.type_box()
         pump(1.0)

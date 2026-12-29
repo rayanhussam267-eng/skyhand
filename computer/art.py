@@ -91,7 +91,7 @@ def _ramp(size, stops):
 
 
 @lru_cache(maxsize=64)
-def _body(size, style, asleep):
+def _body(size, style, asleep, roundness=30):
     """The pointer itself, one of theme.POINTERS by index. Its tip is always at TIP."""
     s = size * SS
     u = s / VIEW
@@ -131,11 +131,23 @@ def _body(size, style, asleep):
         d.ellipse((*P((24.5, 24.5)), *P((31.5, 31.5))), fill=WHITE)
     elif style == 7:
         shape(_rounded(SOFT, 9), VIOLET, white, 2.2)
+    elif style == 8:                                # black, with a face
+        shape(_rounded([(8, 6), (45, 21), (29, 29), (22, 45)], 6), (11, 11, 15), white, 2.2)
+        d = ImageDraw.Draw(im)
+        for ex, ey in ((19, 18), (27, 21)):
+            d.ellipse((*P((ex - 3.4, ey - 3.4)), *P((ex + 3.4, ey + 3.4))), fill=WHITE)
+            d.ellipse((*P((ex - 1, ey - 1)), *P((ex + 2.2, ey + 2.2))), fill=(11, 11, 15, 255))
+        d.arc((*P((17, 20)), *P((26, 29))), 40, 140, fill=WHITE, width=int(1.6 * u))
+    elif style == 9:                                # black and small, tip in the same place
+        shape([((x - 8) * 0.65 + 8, (y - 6) * 0.65 + 6) for x, y in CLASSIC], (11, 11, 15), white, 1.6)
     else:                                           # crystal
-        shape(ARROW, [white, ICE, INDIGO], white)
+        body = [P(p) for p in _rounded([(8, 6), (43.5, 21), (28.5, 27.5), (22.5, 43)], roundness * 0.09)]
+        shape(_rounded([(8, 6), (43.5, 21), (28.5, 27.5), (22.5, 43)], roundness * 0.09), [white, ICE, INDIGO], white)
         facet = Image.new("RGBA", (s, s))
         ImageDraw.Draw(facet).polygon([P((8, 6)), P((28.5, 27.5)), P((22.5, 43))], fill=(49, 46, 129, 70))
-        im.alpha_composite(facet)
+        inside = Image.new("L", (s, s))
+        ImageDraw.Draw(inside).polygon(body, fill=255)
+        im.paste(Image.alpha_composite(im, facet), (0, 0), inside)
         d = ImageDraw.Draw(im)
         d.line((*P((10.5, 8.5)), *P((27.5, 26.8))), fill=(255, 255, 255, 225), width=int(1.1 * u))
         x, y = P((37.5, 13.5))
@@ -146,6 +158,27 @@ def _body(size, style, asleep):
         grey = im.convert("LA").convert("RGBA")
         im = Image.blend(im, grey, 0.75)
     return _down(im, size)
+
+
+def trail(points, scale, color="أزرق"):
+    """The fading light behind the pointer. points: (x, y, strength 0..1), oldest first.
+    Returns (image, left, top) in screen pixels."""
+    pad = int(14 * scale)
+    left, top = (int(min(p[i] for p in points)) - pad for i in (0, 1))
+    w, h = (int(max(p[i] for p in points)) + pad - o for i, o in ((0, left), (1, top)))
+    im = Image.new("RGBA", (w, h))
+    d = ImageDraw.Draw(im)
+    for rgb, width, alpha in ((CYAN, 18, 90), (ICE, 6, 235)):
+        layer = Image.new("RGBA", (w, h))
+        d = ImageDraw.Draw(layer)
+        for a, b in zip(points, points[1:]):
+            k = b[2]
+            line = max(1, int(width * scale * k))
+            d.line((a[0] - left, a[1] - top, b[0] - left, b[1] - top), fill=rgb + (int(alpha * k),), width=line)
+            d.ellipse((b[0] - left - line / 2, b[1] - top - line / 2, b[0] - left + line / 2, b[1] - top + line / 2),
+                      fill=rgb + (int(alpha * k),))
+        im.alpha_composite(layer)
+    return tint(im, color), left, top
 
 
 @lru_cache(maxsize=4)
@@ -178,7 +211,7 @@ def _badge(size, kind):
     return _down(im, size)
 
 
-def cursor_frame(size, t, state="off", level=0.0, ripple=None, style=0, color="أزرق", halo=True):
+def cursor_frame(size, t, state="off", level=0.0, ripple=None, style=0, color="أزرق", halo=True, roundness=30):
     """One animation frame. state: off, connecting, listening, speaking, working, muted.
     ripple: 0..1 progress of a click ripple at the tip."""
     u = size / VIEW
@@ -207,7 +240,7 @@ def cursor_frame(size, t, state="off", level=0.0, ripple=None, style=0, color="�
             for r, fill in ((2.7, SHADE + (170,)), (1.8, WHITE)):
                 d.ellipse((x - r * u, y - r * u, x + r * u, y + r * u), fill=fill)
 
-    out.alpha_composite(_body(size, style, state == "off"))
+    out.alpha_composite(_body(size, style, state == "off", roundness))
 
     if state in ("working", "muted"):
         out.alpha_composite(_badge(size, "stop" if state == "working" else "mute"))

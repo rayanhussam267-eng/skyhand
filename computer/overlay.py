@@ -155,6 +155,7 @@ class Overlay(threading.Thread):
         self.speed = 0.45              # how fast the pointer flies to a target
         self.saved = pos
         self.style, self.color, self.halo, self.base, self.alpha = 0, "أزرق", True, 82, 255
+        self.roundness, self.tail = 30, []
         self.ready = threading.Event()
         self.error = None
         self.hwnd = self.bubble_hwnd = None
@@ -169,6 +170,7 @@ class Overlay(threading.Thread):
         self.color, self.halo = cfg["pointer_color"], cfg["halo"]
         self.base = theme.SIZES.get(cfg["size"], 82)
         self.alpha = theme.OPACITY.get(cfg["opacity"], 255)
+        self.roundness = int(cfg.get("round", 30))
         self.bubble_key = None
 
     def point(self, x, y):
@@ -230,13 +232,16 @@ class Overlay(threading.Thread):
         self.shown_mark = None
         style = user32.GetWindowLongW(self.mark_hwnd, GWL_EXSTYLE)
         user32.SetWindowLongW(self.mark_hwnd, GWL_EXSTYLE, style | WS_EX_TRANSPARENT)   # never takes clicks
+        self.tail_hwnd = make("SkyHand trail")          # made before the pointer, so it sits below it
+        style = user32.GetWindowLongW(self.tail_hwnd, GWL_EXSTYLE)
+        user32.SetWindowLongW(self.tail_hwnd, GWL_EXSTYLE, style | WS_EX_TRANSPARENT)
         self.bubble_hwnd = make("SkyHand words")
         self.hwnd = make("SkyHand")
         if not self.hwnd or not self.bubble_hwnd:
             raise ctypes.WinError(ctypes.get_last_error())
         if not self.capturable:                  # keep ourselves out of the assistant's screenshots
             try:
-                for h in (self.hwnd, self.bubble_hwnd, self.mark_hwnd):
+                for h in (self.hwnd, self.bubble_hwnd, self.mark_hwnd, self.tail_hwnd):
                     user32.SetWindowDisplayAffinity(W.HWND(h), 0x11)
             except (AttributeError, OSError):
                 pass
@@ -278,6 +283,7 @@ class Overlay(threading.Thread):
                 return 0
             if msg == 0x10:
                 user32.DestroyWindow(self.mark_hwnd)
+                user32.DestroyWindow(self.tail_hwnd)
                 user32.DestroyWindow(self.bubble_hwnd)
                 user32.DestroyWindow(self.hwnd)
                 self.hwnd = self.bubble_hwnd = None
@@ -333,15 +339,30 @@ class Overlay(threading.Thread):
         ripple = None
         if self.ripple_at is not None and now - self.ripple_start < 0.7:
             ripple = (now - self.ripple_start) / 0.7
-        frame = art.cursor_frame(size, t, self.state, self.level, ripple, self.style, self.color, self.halo)
+        frame = art.cursor_frame(size, t, self.state, self.level, ripple, self.style, self.color, self.halo, self.roundness)
         x = min(x, right - size) if not self.target else x
         _paint(self.hwnd, frame, x, y, self.alpha if self.visible else 0)
+        self._trail(now, x + tipx, y + tipy)
         self._bubble(now, x, y, left, top, right, bottom)
         self._mark(now)
         # stay above other always-on-top windows such as the taskbar
         self.ticks += 1
         for h in (self.bubble_hwnd, self.hwnd) if self.ticks % 30 == 1 and not self.in_menu else ():
             user32.SetWindowPos(h, W.HWND(-1), 0, 0, 0, 0, 0x13)
+
+    def _trail(self, now, x, y):
+        """A light that follows the tip while the assistant (not the user) moves the pointer."""
+        moving = bool(self.target and now - self.target[2] < 1.8) and self.visible
+        if moving and (not self.tail or math.dist((x, y), self.tail[-1][:2]) > 2):
+            self.tail.append((x, y, now))
+        self.tail = [p for p in self.tail if now - p[2] < 0.8]
+        if len(self.tail) < 2 or not self.visible:
+            user32.ShowWindow(self.tail_hwnd, 0)
+            return
+        image, left, top = art.trail([(px, py, 1 - (now - at) / 0.8) for px, py, at in self.tail],
+                                     self.scale, self.color)
+        _paint(self.tail_hwnd, image, left, top)
+        user32.ShowWindow(self.tail_hwnd, 4)
 
     def _bubble(self, now, x, y, left, top, right, bottom):
         words = self.words

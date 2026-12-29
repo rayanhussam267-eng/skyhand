@@ -27,7 +27,7 @@ VARIANTS = [(MODELS[0], False, True), (MODELS[0], True, True), (MODELS[0], False
 # actions that use the mouse or keyboard -> seconds to let the screen settle before looking again
 SETTLE = {"click": 0.9, "double_click": 1.3, "right_click": 0.6, "drag": 0.7, "type_text": 0.5,
           "press_keys": 0.8, "scroll": 0.6, "open_app": 2.5, "open_url": 3.0}
-SPEEDS = {"هادي": (0.2, 0.6), "عادي": (0.45, 0.3), "سريع": (0.75, 0.12)}   # pointer glide, pause before a click
+SPEEDS = {"هادي": (0.1, 1.0), "عادي": (0.18, 0.65), "سريع": (0.4, 0.3)}   # pointer glide, pause before a click
 STOP_WORDS = {"وقف", "وقّف", "خلص", "خلص وقف", "وقف خلص", "بس خلص", "ستوب", "stop"}
 
 
@@ -100,7 +100,8 @@ def instructions(name, memory=(), style=""):
             "تأكد من الصورة إنه الفعل صار قبل الخطوة اللي بعدها. "
             "إذا سألك وين إشي أو كيف يعمل إشي، فرجيه بـ highlight بدل ما تكبس. "
             "إذا النتيجة حكت إنه المستخدم أخذ الماوس، وقف واستنى طلبه. "
-            "لما بتقدر استعمل open_url و open_app والاختصارات لأنها أسرع من الكبس. "
+            "إذا البرنامج أو الزر اللي بدك إياه باين على الشاشة اكبس عليه بالمؤشر عشان المستخدم يشوفه وهو رايح، "
+            "وإذا مش باين استعمل open_url و open_app والاختصارات. "
             "لا تكبس ولا تكتب إلا إذا المستخدم طلب منك طلب واضح. إذا سمعت ضجة أو حكي مش موجه إلك أو كلام مش مفهوم، "
             "لا تعمل ولا فعل. إذا سأل سؤال، جاوب بالحكي بدون ما تلمس الشاشة. "
             "الإحداثيات من 0 لـ 1000 على آخر صورة: x من اليسار و y من فوق، واكبس بنص الزر. "
