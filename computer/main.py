@@ -616,7 +616,7 @@ class App:
         foot.pack(fill="x", pady=(14, 0))
         button(foot, "حفظ", apply, ACCENT, ON_ACCENT).pack(side="right")
         button(foot, "امسح الذاكرة", clear).pack(side="left")
-        tk.Label(foot, text=rtl("المطوّر: ريان  •  الإصدار 2.0"), bg=BG, fg=MUTED, font=(FONT, 9)).pack()
+        tk.Label(foot, text=rtl("المطوّر: ريان  •  الإصدار 2.1"), bg=BG, fg=MUTED, font=(FONT, 9)).pack()
         self.place(w)
         w.focus_force()
 
