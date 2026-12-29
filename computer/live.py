@@ -11,6 +11,8 @@ import sounddevice as sd
 import websockets
 from PIL import Image
 
+import theme
+
 pyautogui.FAILSAFE = True  # move the mouse into a screen corner to block the next action
 pyautogui.PAUSE = 0.03
 
@@ -67,8 +69,10 @@ DECLARATIONS = [
 ]
 
 
-def instructions(name, memory=()):
-    return (f"اسمك {name}. أنت بتتحكم بكمبيوتر المستخدم بالصوت. "
+def instructions(name, memory=(), style=""):
+    return (f"اسمك {name}. مطوّر هذا التطبيق ريان: إذا سألك مين طورك أو عملك قول ريان. " + style +
+            " أنت خبير بكل إشي بالحياة: سيارات وكمبيوترات وبرمجة وعلوم وصحة وغيرها. "
+            f"أنت بتتحكم بكمبيوتر المستخدم بالصوت. "
             "المستخدم بيحكي عربي، جاوبه بلهجته وبإيجاز، وجاوب على أي سؤال بيسأله. "
             "نفّذ الطلب فوراً خطوة ورا خطوة بدون ما تسأل بعد كل خطوة وبدون ما تشرح شو رح تعمل. "
             "صورة الشاشة بتوصلك لحالها لما المستخدم يحكي وبعد كل فعل، فلا تطلب look إلا إذا ما عندك صورة حديثة. "
@@ -354,7 +358,7 @@ class LiveSession:
         voice = {"responseModalities": ["AUDIO"],
                  "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": self.cfg["voice"]}}}}
         setup = {"model": f"models/{model}",
-                 "systemInstruction": {"parts": [{"text": instructions(self.cfg["name"], self.cfg.get("memory", []))}]},
+                 "systemInstruction": {"parts": [{"text": instructions(self.cfg["name"], self.cfg.get("memory", []), theme.reply_style(self.cfg))}]},
                  "tools": [{"functionDeclarations": DECLARATIONS}],
                  "inputAudioTranscription": {}, "outputAudioTranscription": {}}
         setup.update(voice if flat else {"generationConfig": voice})

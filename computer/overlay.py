@@ -6,6 +6,7 @@ from ctypes import wintypes as W
 from PIL import Image
 
 import art
+import theme
 
 user32 = ctypes.WinDLL("user32", use_last_error=True)
 gdi32 = ctypes.WinDLL("gdi32", use_last_error=True)
@@ -153,6 +154,7 @@ class Overlay(threading.Thread):
         self.marked = None             # (x, y, w, h, until) to frame something on screen
         self.speed = 0.45              # how fast the pointer flies to a target
         self.saved = pos
+        self.style, self.color, self.halo, self.base, self.alpha = 0, "أزرق", True, 82, 255
         self.ready = threading.Event()
         self.error = None
         self.hwnd = self.bubble_hwnd = None
@@ -160,6 +162,14 @@ class Overlay(threading.Thread):
     # ----- called from other threads -----
     def say(self, who, text, hold=4.0):
         self.words = (who, " ".join(text.split()), hold, time.monotonic()) if text.strip() else None
+
+    def dress(self, cfg):
+        """Takes the look chosen in the settings; safe to call from the app's thread."""
+        self.style = theme.POINTERS.index(cfg["pointer"]) if cfg["pointer"] in theme.POINTERS else 0
+        self.color, self.halo = cfg["pointer_color"], cfg["halo"]
+        self.base = theme.SIZES.get(cfg["size"], 82)
+        self.alpha = theme.OPACITY.get(cfg["opacity"], 255)
+        self.bubble_key = None
 
     def point(self, x, y):
         self.target = (x, y, time.monotonic())
@@ -198,7 +208,7 @@ class Overlay(threading.Thread):
         screen = user32.GetDC(None)
         self.scale = max(1.0, gdi32.GetDeviceCaps(screen, 88) / 96)
         user32.ReleaseDC(None, screen)
-        self.size = int(82 * self.scale)
+        self.size = int(self.base * self.scale)
         left, top, right, bottom = work_area()
         x, y = self.saved or (right - self.size - int(16 * self.scale), bottom - self.size - int(40 * self.scale))
         self.home = [min(max(x, left), right - self.size), min(max(y, top), bottom - self.size)]
@@ -285,7 +295,7 @@ class Overlay(threading.Thread):
     def _menu(self):
         menu = user32.CreatePopupMenu()
         items = [("click", "تشغيل" if self.state == "off" else "إيقاف"), ("mute", "كتم / فتح المايك"),
-                 ("type", "اكتب أمر..."), ("follow", "يمشي مع الماوس"), (None, None),
+                 ("type", "اكتب أمر..."), ("chat", "💬 المحادثة"), ("follow", "يمشي مع الماوس"), (None, None),
                  ("log", "السجل"), ("settings", "الإعدادات"), ("show", "إخفاء المؤشر"), ("quit", "خروج")]
         for i, (cmd, label) in enumerate(items, 1):
             if cmd is None:
@@ -304,7 +314,7 @@ class Overlay(threading.Thread):
     def _tick(self):
         now = time.monotonic()
         t = now - self.started
-        size = self.size
+        self.size = size = int(self.base * self.scale)
         left, top, right, bottom = work_area()
         tipx, tipy = art.TIP[0] * size / art.VIEW, art.TIP[1] * size / art.VIEW
         goal, speed = self.home, 0.35
@@ -323,8 +333,9 @@ class Overlay(threading.Thread):
         ripple = None
         if self.ripple_at is not None and now - self.ripple_start < 0.7:
             ripple = (now - self.ripple_start) / 0.7
-        frame = art.cursor_frame(size, t, self.state, self.level, ripple)
-        _paint(self.hwnd, frame, x, y, 255 if self.visible else 0)
+        frame = art.cursor_frame(size, t, self.state, self.level, ripple, self.style, self.color, self.halo)
+        x = min(x, right - size) if not self.target else x
+        _paint(self.hwnd, frame, x, y, self.alpha if self.visible else 0)
         self._bubble(now, x, y, left, top, right, bottom)
         self._mark(now)
         # stay above other always-on-top windows such as the taskbar
@@ -380,5 +391,5 @@ class Overlay(threading.Thread):
             parts = parts[max(1, len(parts) // 8):]
             body = text_mask("… " + " ".join(parts), int(16 * s), width)
         label = text_mask(who, int(13 * s), width, bold=True)
-        accent = {"أنت": (214, 90, 58), "انتبه": (201, 52, 52)}.get(who, (124, 108, 242))
+        accent = {"أنت": (251, 191, 36), "انتبه": (251, 113, 133)}.get(who, theme.shift((125, 211, 252), self.color))
         return art.bubble(body, label, s, side, accent)

@@ -5,6 +5,9 @@ A small floating pointer lives on your screen; what you say and what it does app
 
 ## Use
 
+Right-click the pointer for the chat (Ctrl+Alt+C) and the settings: colours, pointer shapes, voice, dialect.
+The developer is Rayan (ريان).
+
 Run `SkyHand-Computer.exe`. On first start paste your Gemini key (saved in your home folder as
 `.skyhand-desktop.json`, in plain text).
 

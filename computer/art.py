@@ -1,13 +1,16 @@
-"""Draws SkyHand's pointer, speech bubble and app icon with Pillow (same character as the phone app).
+"""Draws SkyHand's pointer, speech bubble and app icon with Pillow (the phone app's glass look).
 No Windows code here, so it can be checked on any machine."""
 import math
 from functools import lru_cache
 
 from PIL import Image, ImageDraw, ImageFilter
 
+import theme
+
 VIEW, PAD = 72, 10          # canvas size and margin, in the phone drawing's units
-INK = (28, 19, 17, 255)
-SHADE, WHITE = (35, 22, 16), (255, 255, 255, 255)
+SHADE, WHITE = (2, 6, 23), (255, 255, 255, 255)
+INK = (248, 250, 252, 255)
+ICE, CYAN, INDIGO, VIOLET = (186, 230, 253), (56, 189, 248), (99, 102, 241), (139, 92, 246)
 SS = 4                      # supersampling
 
 
@@ -30,7 +33,7 @@ def _rounded(points, r, steps=10):
     return out
 
 
-ARROW = _rounded([(8, 6), (45, 21), (29, 29), (22, 45)], 6)
+ARROW = _rounded([(8, 6), (43.5, 21), (28.5, 27.5), (22.5, 43)], 3)
 TIP = min(ARROW, key=lambda p: p[0] + p[1])
 TIP = (TIP[0] + PAD, TIP[1] + PAD)       # the point that lands on a click target
 
@@ -71,74 +74,90 @@ def _ring(size, sweep, dim):
     return im.convert("RGBa").resize((size * 2, size * 2), Image.LANCZOS)
 
 
+CLASSIC = [(8, 6), (8, 39), (16, 32), (21, 43), (28, 40), (23, 29.5), (34, 29)]
+WING = [(8, 6), (27, 11), (44, 22), (33, 24), (29, 29), (25, 34), (21, 44), (13, 28)]
+SOFT = [(8, 6), (39, 17), (38, 27), (27, 38), (17, 39)]
+
+
+def _ramp(size, stops):
+    """A diagonal gradient through the given colours."""
+    line = Image.new("RGBA", (256, 1))
+    for x in range(256):
+        k = x / 255 * (len(stops) - 1)
+        i = min(int(k), len(stops) - 2)
+        line.putpixel((x, 0), _mix(stops[i] + (255,), stops[i + 1] + (255,), k - i))
+    big = line.resize((size * 2, size * 2)).rotate(-45, Image.BILINEAR)
+    return big.crop((size // 2, size // 2, size // 2 + size, size // 2 + size))
+
+
 @lru_cache(maxsize=64)
-def _body(size, face, mouth):
-    """Arrow and face. face: open | blink | sleep. mouth: 0 smile, 1..4 open."""
+def _body(size, style, asleep):
+    """The pointer itself, one of theme.POINTERS by index. Its tip is always at TIP."""
     s = size * SS
     u = s / VIEW
     im = Image.new("RGBA", (s, s))
-    P = lambda x, y: ((x + PAD) * u, (y + PAD) * u)
-    B = lambda x0, y0, x1, y1: P(x0, y0) + P(x1, y1)
-    pts = [P(*p) for p in ARROW]
-
-    shadow = Image.new("L", (s, s))
-    ImageDraw.Draw(shadow).polygon([(x + 1.5 * u, y + 2.5 * u) for x, y in pts], fill=120)
-    im.paste((0, 0, 0, 255), (0, 0), shadow.filter(ImageFilter.GaussianBlur(2 * u)))
-
-    top, bottom = ((78, 55, 45), (23, 13, 10)) if face != "sleep" else ((128, 112, 104), (78, 66, 60))
-    ramp = Image.linear_gradient("L").rotate(45, expand=False).resize((int(52 * u), int(52 * u)))
-    grad = Image.new("L", (s, s), 255)
-    grad.paste(0, (0, 0, int(30 * u), int(30 * u)))
-    grad.paste(ramp, (int(PAD * u), int(PAD * u)))
-    fill = Image.composite(Image.new("RGBA", (s, s), bottom + (255,)), Image.new("RGBA", (s, s), top + (255,)), grad)
-    mask = Image.new("L", (s, s))
-    ImageDraw.Draw(mask).polygon(pts, fill=255)
-    im.paste(fill, (0, 0), mask)
+    P = lambda p: ((p[0] + PAD) * u, (p[1] + PAD) * u)
     d = ImageDraw.Draw(im)
-    d.line(pts + pts[:2], fill=WHITE, width=int(2.0 * u), joint="curve")
-    _face(im, u, P, face, mouth)
+
+    def shape(points, fill, edge, width=1.6):
+        pts = [P(p) for p in points]
+        shadow = Image.new("L", (s, s))
+        ImageDraw.Draw(shadow).polygon([(x + 1.5 * u, y + 2.5 * u) for x, y in pts], fill=130)
+        im.paste(SHADE + (255,), (0, 0), shadow.filter(ImageFilter.GaussianBlur(2 * u)))
+        mask = Image.new("L", (s, s))
+        ImageDraw.Draw(mask).polygon(pts, fill=255)
+        layer = _ramp(int(44 * u), fill) if isinstance(fill, list) else Image.new("RGBA", (int(44 * u),) * 2, fill + (255,))
+        full = Image.new("RGBA", (s, s), (fill[-1] if isinstance(fill, list) else fill) + (255,))
+        full.paste(layer, (int((PAD + 6) * u), int((PAD + 4) * u)))
+        im.paste(full, (0, 0), mask)
+        ImageDraw.Draw(im).line(pts + pts[:2], fill=edge + (255,), width=max(1, int(width * u)), joint="curve")
+
+    white, dark = (255, 255, 255), (15, 23, 42)
+    if style == 1:                                  # precise laser
+        shape([(8, 6), (31, 20), (24, 25), (19, 32)], [white, CYAN], dark, 1.4)
+        d = ImageDraw.Draw(im)
+        d.ellipse((*P((-0.5, -2.5)), *P((17.5, 15.5))), outline=CYAN + (235,), width=int(1.5 * u))
+    elif style == 2:
+        shape(_rounded(WING, 3), [white, CYAN, (168, 85, 247)], white)
+    elif style == 3:
+        shape(CLASSIC, white, dark, 2.2)
+    elif style == 4:
+        shape(CLASSIC, (11, 11, 15), white, 2.2)
+    elif style == 5:
+        shape(CLASSIC, CYAN, white, 2.2)
+    elif style == 6:                                # comet
+        d.line((*P((8, 6)), *P((28, 28))), fill=ICE + (255,), width=int(5 * u))
+        d.ellipse((*P((21, 21)), *P((39, 39))), fill=CYAN + (255,), outline=white, width=int(1.4 * u))
+        d.ellipse((*P((24.5, 24.5)), *P((31.5, 31.5))), fill=WHITE)
+    elif style == 7:
+        shape(_rounded(SOFT, 9), VIOLET, white, 2.2)
+    else:                                           # crystal
+        shape(ARROW, [white, ICE, INDIGO], white)
+        facet = Image.new("RGBA", (s, s))
+        ImageDraw.Draw(facet).polygon([P((8, 6)), P((28.5, 27.5)), P((22.5, 43))], fill=(49, 46, 129, 70))
+        im.alpha_composite(facet)
+        d = ImageDraw.Draw(im)
+        d.line((*P((10.5, 8.5)), *P((27.5, 26.8))), fill=(255, 255, 255, 225), width=int(1.1 * u))
+        x, y = P((37.5, 13.5))
+        r = 4 * u
+        d.polygon([(x, y - r), (x + r / 4, y - r / 4), (x + r, y), (x + r / 4, y + r / 4),
+                   (x, y + r), (x - r / 4, y + r / 4), (x - r, y), (x - r / 4, y - r / 4)], fill=ICE + (255,))
+    if asleep:
+        grey = im.convert("LA").convert("RGBA")
+        im = Image.blend(im, grey, 0.75)
     return _down(im, size)
-
-
-def _face(im, u, P, face, mouth):
-    B = lambda x0, y0, x1, y1: P(x0, y0) + P(x1, y1)
-    d = ImageDraw.Draw(im)
-    for x, y in ((19, 18), (28, 21.5)):
-        if face == "open":
-            d.ellipse(B(x - 2.8, y - 3.3, x + 2.8, y + 3.3), fill=WHITE)
-            d.ellipse(B(x - 0.9, y - 0.9, x + 1.9, y + 1.9), fill=INK)
-        else:
-            d.arc(B(x - 2.6, y - 2.6, x + 2.6, y + 1.6), 20, 160, fill=WHITE, width=int(1.5 * u))
-    cheek = Image.new("RGBA", im.size)
-    cd = ImageDraw.Draw(cheek)
-    for x, y in ((16, 24), (28.5, 27.5)):
-        cd.ellipse(B(x - 2.1, y - 1.7, x + 2.1, y + 1.7), fill=(255, 143, 184, 220))
-    im.alpha_composite(cheek)
-    d = ImageDraw.Draw(im)
-    if mouth:
-        d.ellipse(B(20.5, 24, 24.5, 25.6 + mouth * 1.0), fill=WHITE)
-    else:
-        d.arc(B(19, 21, 26, 27.5), 35, 145, fill=WHITE, width=int(1.7 * u))
 
 
 @lru_cache(maxsize=4)
 def app_icon(size):
-    """White tile with the black pointer: window icon, tray icon and .ico file."""
+    """Dark tile with the crystal pointer: window icon, tray icon and .ico file."""
     s = size * SS
-    u = s / 72
+    mask = Image.new("L", (s, s))
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, s - 1, s - 1), radius=int(s * 0.22), fill=255)
     im = Image.new("RGBA", (s, s))
-    d = ImageDraw.Draw(im)
-    d.rounded_rectangle((0, 0, s - 1, s - 1), radius=int(16 * u), fill=WHITE, outline=(235, 227, 221, 255), width=max(1, int(u)))
-    ring = (5 * u, 5 * u, 67 * u, 67 * u)
-    for start, color in ((-78, (255, 122, 89)), (102, (124, 108, 242))):
-        d.arc(ring, start, start + 66, fill=color + (255,), width=max(1, int(3.4 * u)))
-    for x, y, color in ((57, 55, (61, 187, 234)), (15, 57, (255, 143, 184)), (58, 14, (255, 178, 62))):
-        d.ellipse(((x - 3) * u, (y - 3) * u, (x + 3) * u, (y + 3) * u), fill=color + (255,))
-    P = lambda x, y: ((8 + x * 1.18) * u, (9 + y * 1.18) * u)
-    pts = [P(*p) for p in ARROW]
-    d.polygon(pts, fill=INK)
-    d.line(pts + pts[:2], fill=INK, width=int(2 * u), joint="curve")
-    _face(im, u * 1.18, P, "open", 0)
+    im.paste(_ramp(s, [(24, 44, 92), (6, 18, 36), (30, 16, 62)]), (0, 0), mask)
+    big = _body(int(s * 1.15), 0, False)
+    im.alpha_composite(big, (int(-s * 0.03), int(-s * 0.02)))
     return _down(im, size)
 
 
@@ -149,7 +168,7 @@ def _badge(size, kind):
     im = Image.new("RGBA", (s, s))
     d = ImageDraw.Draw(im)
     c = (40 + PAD) * u
-    d.ellipse((c - 9 * u, c - 9 * u, c + 9 * u, c + 9 * u), fill=WHITE, outline=INK, width=int(1.3 * u))
+    d.ellipse((c - 9 * u, c - 9 * u, c + 9 * u, c + 9 * u), fill=(10, 21, 41, 240), outline=ICE + (255,), width=int(1.3 * u))
     if kind == "stop":
         d.rounded_rectangle((c - 3.4 * u, c - 3.4 * u, c + 3.4 * u, c + 3.4 * u), radius=u, fill=INK)
     else:  # muted microphone
@@ -159,14 +178,14 @@ def _badge(size, kind):
     return _down(im, size)
 
 
-def cursor_frame(size, t, state="off", level=0.0, ripple=None):
+def cursor_frame(size, t, state="off", level=0.0, ripple=None, style=0, color="أزرق", halo=True):
     """One animation frame. state: off, connecting, listening, speaking, working, muted.
     ripple: 0..1 progress of a click ripple at the tip."""
     u = size / VIEW
     out = Image.new("RGBA", (size, size))
     loud = min(max(level, 0.0), 10.0) / 10.0
 
-    if state != "off":
+    if state != "off" and halo:
         beat = math.sin(t * (7 if state == "working" else 2.5))
         strength = int(round(2 + 1.5 * beat + (6 * loud if state == "listening" else 0)
                              + (2 + 2 * math.sin(t * 11) if state == "speaking" else 0)))
@@ -177,23 +196,18 @@ def cursor_frame(size, t, state="off", level=0.0, ripple=None):
     ring = _ring(size, sweep, state == "off")
     turn = (t * speed) % 360
     c = (26 + PAD) * u * 2
-    out.alpha_composite(ring.rotate(-turn, Image.BICUBIC, center=(c, c))
+    if halo or state in ("working", "connecting"):
+        out.alpha_composite(ring.rotate(-turn, Image.BICUBIC, center=(c, c))
                         .resize((size, size), Image.BILINEAR).convert("RGBA"))
     if state in ("working", "connecting"):     # the orbiting dots only mean "busy"
         d = ImageDraw.Draw(out)
         for i in range(3):
             a = -t * (8 if state == "working" else 3) + i * 2.094
             x, y = (26 + PAD + math.cos(a) * 22) * u, (26 + PAD + math.sin(a) * 22) * u
-            for r, color in ((2.7, SHADE + (170,)), (1.8, WHITE)):
-                d.ellipse((x - r * u, y - r * u, x + r * u, y + r * u), fill=color)
+            for r, fill in ((2.7, SHADE + (170,)), (1.8, WHITE)):
+                d.ellipse((x - r * u, y - r * u, x + r * u, y + r * u), fill=fill)
 
-    face = "sleep" if state == "off" else "blink" if t % 3.0 < 0.12 else "open"
-    mouth = 0
-    if state == "speaking":
-        mouth = 1 + int((math.sin(t * 14) + 1) * 1.4)
-    elif state == "working":
-        mouth = 1 + int((math.sin(t * 9) + 1) * 0.7)
-    out.alpha_composite(_body(size, face, mouth))
+    out.alpha_composite(_body(size, style, state == "off"))
 
     if state in ("working", "muted"):
         out.alpha_composite(_badge(size, "stop" if state == "working" else "mute"))
@@ -211,11 +225,20 @@ def cursor_frame(size, t, state="off", level=0.0, ripple=None):
                 d.ellipse((x - r + u * 0.7, y - r + u * 0.7, x + r - u * 0.7, y + r - u * 0.7),
                           outline=(255, 255, 255, alpha), width=max(1, int(1.4 * u)))
         out.alpha_composite(layer)
-    return out
+    return tint(out, color)
 
 
-def bubble(text_mask, label_mask, scale, tail="right", accent=(51, 35, 29)):
-    """A white speech bubble around already-rendered text. Masks are 'L' images."""
+def tint(image, color):
+    """Turns the whole drawing to the chosen theme colour."""
+    if color not in theme.COLORS[1:]:
+        return image
+    turned = image.convert("RGB").convert("RGB", theme.matrix(color)).convert("RGBA")
+    turned.putalpha(image.getchannel("A"))
+    return turned
+
+
+def bubble(text_mask, label_mask, scale, tail="right", accent=ICE):
+    """A dark glass speech bubble around already-rendered text. Masks are 'L' images."""
     pad, gap, margin, tw = int(16 * scale), int(5 * scale), int(14 * scale), int(11 * scale)
     inner = max(text_mask.width, label_mask.width)
     w, h = inner + 2 * pad, label_mask.height + gap + text_mask.height + int(1.6 * pad)
@@ -235,10 +258,10 @@ def bubble(text_mask, label_mask, scale, tail="right", accent=(51, 35, 29)):
     im = Image.new("RGBA", (W, H))
     shadow = mask.filter(ImageFilter.GaussianBlur(6 * scale)).point(lambda a: a * 0.35)
     im.paste((0, 0, 0, 255), (0, int(3 * scale)), shadow)
-    border = Image.new("RGBA", (W, H), (51, 35, 29, 255))
+    border = Image.new("RGBA", (W, H), (96, 150, 200, 255))
     border.putalpha(mask)
     im.alpha_composite(border)
-    card = Image.new("RGBA", (W, H), (255, 255, 255, 0))
+    card = Image.new("RGBA", (W, H), (11, 22, 44, 0))
     card.putalpha(mask.filter(ImageFilter.MinFilter(max(3, int(1.5 * scale) * 2 + 1))))
     im.alpha_composite(card)
 

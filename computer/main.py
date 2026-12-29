@@ -1,6 +1,6 @@
 """SkyHand desktop: a floating pointer with its words beside it, and a tray icon."""
 from collections import deque
-import ctypes, json, os, queue, sys, threading, time
+import base64, ctypes, io, json, os, queue, sys, threading, time
 import tkinter as tk
 
 import keyboard
@@ -8,14 +8,20 @@ import pystray
 from PIL import ImageTk
 
 import art
+import chat
 import live
 import overlay
+import theme
 
 CFG = os.path.join(os.path.expanduser("~"), ".skyhand-desktop.json")
 DEFAULTS = {"key": "", "name": "سكاي", "voice": "Sulafat", "wake": False, "memory": [],
-            "headphones": False, "barge": True, "follow": False, "pos": None, "speed": "عادي"}
-VOICES = ["Sulafat", "Kore", "Puck", "Charon"]
-BG, SOFT, INK, MUTED, BROWN, LINE = "#FFFFFF", "#F7F3F0", "#1C1311", "#8D817B", "#33231D", "#EBE3DD"
+            "headphones": False, "barge": True, "follow": False, "pos": None, "speed": "عادي",
+            "theme": "أزرق", "font": "عادي", "pointer": "كريستالي", "pointer_color": "أزرق", "size": "وسط",
+            "opacity": "واضح", "halo": True, "dialect": "شامي", "length": "حسب السؤال", "tone": "ودود",
+            "mode": "تلقائي", "web": True, "chat": []}
+FONTS = {"صغير": -1, "عادي": 0, "كبير": 2, "كبير جداً": 4}
+BG, SOFT, INK, MUTED, ACCENT, LINE, ON_ACCENT = "#0A1022", "#17233F", "#F8FAFC", "#94A3B8", "#38BDF8", "#24355C", "#040711"
+STARTUP = r"Software\Microsoft\Windows\CurrentVersion\Run"
 FONT = "Segoe UI"
 
 
@@ -37,7 +43,32 @@ def save(cfg):
         json.dump(cfg, f, ensure_ascii=False)
 
 
-def button(parent, text, command, color=SOFT, fg=INK):
+def recolor(name):
+    """The windows take the chosen colour the next time they open."""
+    global BG, SOFT, ACCENT, LINE
+    BG, SOFT, ACCENT, LINE = (theme.hexa(theme.shift(c, name)) for c in
+                              ((10, 16, 34), (23, 35, 63), (56, 189, 248), (36, 53, 92)))
+
+
+def starts_with_windows(value=None):
+    """Reads, or with True/False sets, whether the packaged app starts when you sign in."""
+    import winreg
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, STARTUP, 0, winreg.KEY_ALL_ACCESS) as k:
+        if value is True:
+            winreg.SetValueEx(k, "SkyHand", 0, winreg.REG_SZ, f'"{sys.executable}"')
+        elif value is False:
+            try:
+                winreg.DeleteValue(k, "SkyHand")
+            except FileNotFoundError:
+                pass
+        try:
+            return bool(winreg.QueryValueEx(k, "SkyHand"))
+        except FileNotFoundError:
+            return False
+
+
+def button(parent, text, command, color=None, fg=INK):
+    color = color or SOFT
     return tk.Button(parent, text=text, command=command, bg=color, fg=fg, activebackground=color,
                      activeforeground=fg, relief="flat", bd=0, font=(FONT, 11), padx=18, pady=7, cursor="hand2")
 
@@ -49,6 +80,8 @@ class App:
         self.settings_win = self.type_win = self.ask_win = self.log_win = None
         self.log, self.log_open = deque(maxlen=200), None     # [who, text]; log_open = who is still talking
         self.answer = None
+        self.chat_win, self.chat_token, self.chat_busy, self.chat_live, self.chat_image = None, 0, False, "", None
+        recolor(self.cfg["theme"])
         root.withdraw()
         try:
             root.iconbitmap(default=os.path.join(getattr(sys, "_MEIPASS", os.path.dirname(__file__)), "icon.ico"))
@@ -57,6 +90,7 @@ class App:
 
         self.pointer = overlay.Overlay(self.events, self.cfg["pos"], self.cfg["follow"], capturable)
         self.pointer.speed = live.SPEEDS.get(self.cfg["speed"], live.SPEEDS["عادي"])[0]
+        self.pointer.dress(self.cfg)
         self.pointer.start()
         self.pointer.ready.wait(10)
         if self.pointer.error or not self.pointer.hwnd:
@@ -66,11 +100,11 @@ class App:
         self.tray = pystray.Icon("SkyHand", art.app_icon(64), "SkyHand", pystray.Menu(
             pystray.MenuItem("إظهار / إخفاء المؤشر", post("show"), default=True),
             pystray.MenuItem("تشغيل", post("start")), pystray.MenuItem("إيقاف", post("stop")),
-            pystray.MenuItem("اكتب أمر", post("type")),
+            pystray.MenuItem("اكتب أمر", post("type")), pystray.MenuItem("المحادثة", post("chat")),
             pystray.MenuItem("السجل", post("log")), pystray.MenuItem("الإعدادات", post("settings")), pystray.MenuItem("خروج", post("quit"))))
         self.tray.run_detached()
         for keys, kind in (("ctrl+alt+space", "mute"), ("ctrl+alt+x", "stop"), ("ctrl+alt+s", "show"),
-                           ("ctrl+alt+t", "type"), ("ctrl+alt+q", "quit"),
+                           ("ctrl+alt+t", "type"), ("ctrl+alt+c", "chat"), ("ctrl+alt+q", "quit"),
                            ("ctrl+space", "talk"), ("esc", "esc")):
             try:
                 keyboard.add_hotkey(keys, post(kind))
@@ -159,6 +193,18 @@ class App:
             self.type_box()
         elif kind == "settings":
             self.settings()
+        elif kind == "chat":
+            self.show_chat()
+        elif kind == "chat_text" and v[0] == self.chat_token:
+            self.chat_live = v[1]
+            self.fill_chat()
+        elif kind == "chat_done" and v[0] == self.chat_token:
+            _, question, ok, answer = v
+            self.chat_busy, self.chat_live = False, ""
+            turns = [{"who": "me", "text": question}, {"who": "ai" if ok else "error", "text": answer}]
+            self.cfg["chat"] = (self.cfg["chat"] + turns)[-40:]
+            save(self.cfg)
+            self.fill_chat()
         elif kind == "follow":
             self.cfg["follow"] = self.pointer.follow = not self.pointer.follow
             save(self.cfg)
@@ -247,9 +293,16 @@ class App:
     def dialog(self, title, borderless=False):
         w = tk.Toplevel(self.root, bg=BG, padx=20, pady=16)
         w.title(title)
+        try:          # dark title bar to match
+            w.update_idletasks()
+            dark = ctypes.c_int(1)
+            ctypes.windll.dwmapi.DwmSetWindowAttribute(ctypes.windll.user32.GetParent(w.winfo_id()), 20,
+                                                       ctypes.byref(dark), 4)
+        except (AttributeError, OSError):
+            pass
         if borderless:
             w.overrideredirect(True)
-            w.config(highlightthickness=2, highlightbackground=BROWN, highlightcolor=BROWN)
+            w.config(highlightthickness=2, highlightbackground=ACCENT, highlightcolor=ACCENT)
         w.attributes("-topmost", True)
         return w
 
@@ -318,52 +371,217 @@ class App:
         self.answer = answer
         no = button(row, "لا", lambda: answer(False))
         no.pack(side="right", padx=6)
-        button(row, "آه، اعملها", lambda: answer(True), BROWN, BG).pack(side="right", padx=6)
+        button(row, "آه، اعملها", lambda: answer(True), ACCENT, ON_ACCENT).pack(side="right", padx=6)
         w.bind("<Escape>", lambda _: answer(False))
         w.protocol("WM_DELETE_WINDOW", lambda: answer(False))
         self.place(w)
         w.focus_force()
         no.focus_set()
 
+    # ----- chat -----
+    def chat_font(self, extra=0):
+        return (FONT, 12 + FONTS.get(self.cfg["font"], 0) + extra)
+
+    def show_chat(self):
+        if self.chat_win and self.chat_win.winfo_exists():
+            self.chat_win.lift()
+            return self.chat_win.entry.focus_force()
+        w = self.chat_win = self.dialog("محادثة SkyHand")
+        top = tk.Frame(w, bg=BG)
+        top.pack(fill="x")
+        mode = tk.StringVar(value=self.cfg["mode"])
+
+        def set_mode(*_):
+            self.cfg["mode"] = mode.get()
+            save(self.cfg)
+
+        mode.trace_add("write", set_mode)
+        self.menu(top, mode, theme.MODES).pack(side="right")
+
+        def fresh():
+            self.chat_token += 1
+            self.chat_busy, self.chat_live, self.cfg["chat"] = False, "", []
+            save(self.cfg)
+            self.fill_chat()
+
+        button(top, "محادثة جديدة", fresh).pack(side="left")
+        button(top, "انسخ آخر رد", self.copy_answer).pack(side="left", padx=6)
+        bottom = tk.Frame(w, bg=BG)
+        bottom.pack(side="bottom", fill="x", pady=(10, 0))
+        w.entry = tk.Entry(bottom, bg=SOFT, fg=INK, insertbackground=INK, relief="flat", justify="right",
+                           font=self.chat_font())
+        button(bottom, "إرسال", self.send_chat, ACCENT, ON_ACCENT).pack(side="left")
+        w.shot = button(bottom, "📷 الشاشة", self.attach_screen)
+        w.shot.pack(side="left", padx=6)
+        w.entry.pack(side="right", fill="x", expand=True, ipady=8)
+        w.entry.bind("<Return>", lambda _: self.send_chat())
+        w.box = tk.Text(w, width=58, height=20, bg=BG, fg=INK, relief="flat", wrap="word", font=self.chat_font())
+        w.box.pack(fill="both", expand=True, pady=(10, 0))
+        w.box.tag_config("who", foreground=ACCENT, font=(FONT, 9, "bold"), justify="right", spacing1=12)
+        w.box.tag_config("me", justify="right", background=SOFT)
+        w.box.tag_config("ai", justify="right")
+        w.box.tag_config("error", justify="right", foreground="#FB7185")
+        self.chat_image = None
+        self.fill_chat()
+        self.place(w)
+        w.entry.focus_force()
+
+    def fill_chat(self):
+        if not (self.chat_win and self.chat_win.winfo_exists()):
+            return
+        box = self.chat_win.box
+        at_end = box.yview()[1] > 0.95
+        turns = self.cfg["chat"] + ([{"who": "me", "text": self.chat_question},
+                                     {"who": "ai", "text": self.chat_live or "…"}] if self.chat_busy else [])
+        box.config(state="normal")
+        box.delete("1.0", "end")
+        hello = f"أهلين! أنا {self.cfg['name']}. اسألني أي إشي: سيارات، كمبيوترات، دراسة، أي شي."
+        for turn in turns or [{"who": "ai", "text": hello}]:
+            box.insert("end", rtl("أنت" if turn["who"] == "me" else self.cfg["name"]) + "\n", "who")
+            box.insert("end", rtl(turn["text"].replace("**", "")) + "\n", turn["who"])
+        box.config(state="disabled")
+        if at_end:
+            box.see("end")
+
+    def copy_answer(self):
+        answers = [t["text"] for t in self.cfg["chat"] if t["who"] == "ai"]
+        if answers:
+            self.root.clipboard_clear()
+            self.root.clipboard_append(answers[-1])
+
+    def attach_screen(self):
+        """Adds a picture of the screen to the next message; the chat window hides while it is taken."""
+        w = self.chat_win
+        if self.chat_image:
+            self.chat_image = None
+            return w.shot.config(text="📷 الشاشة")
+        w.withdraw()
+        self.root.update()
+        time.sleep(0.25)
+        try:
+            self.chat_image = live._shot()
+            w.shot.config(text="✓ صورة مرفقة")
+        finally:
+            w.deiconify()
+
+    def send_chat(self):
+        w = self.chat_win
+        text = w.entry.get().strip() or ("شو في بالصورة؟" if self.chat_image else "")
+        if not text or self.chat_busy:
+            return
+        if not self.cfg["key"]:
+            return self.settings()
+        contents = [{"role": "user" if t["who"] == "me" else "model", "parts": [{"text": t["text"]}]}
+                    for t in self.cfg["chat"] if t["who"] != "error"]
+        parts = [{"text": text}]
+        image, self.chat_image = self.chat_image, None
+        if image:
+            parts.append({"inlineData": {"mimeType": "image/jpeg", "data": image}})
+        contents.append({"role": "user", "parts": parts})
+        w.shot.config(text="📷 الشاشة")
+        w.entry.delete(0, "end")
+        self.chat_token += 1
+        token, cfg = self.chat_token, dict(self.cfg)
+        self.chat_busy, self.chat_question, self.chat_live = True, text, ""
+        self.fill_chat()
+        w.box.see("end")
+        model = chat.pick_model(cfg["mode"], text, bool(image))
+
+        def run():
+            try:
+                ok, answer = chat.ask(cfg, contents, model,
+                                      lambda so_far: self.events.put(("chat_text", (token, so_far))), cfg["web"])
+            except Exception as e:
+                ok, answer = False, str(e)[:160]
+            self.events.put(("chat_done", (token, text, ok, answer)))
+
+        threading.Thread(target=run, daemon=True).start()
+
+    # ----- settings -----
+    def menu(self, parent, var, choices):
+        m = tk.OptionMenu(parent, var, *choices)
+        m.config(bg=SOFT, fg=INK, activebackground=LINE, activeforeground=INK, relief="flat", bd=0,
+                 highlightthickness=0, font=(FONT, 11), cursor="hand2")
+        m["menu"].config(bg=SOFT, fg=INK, activebackground=ACCENT, activeforeground=ON_ACCENT)
+        return m
+
     def settings(self):
         if self.settings_win and self.settings_win.winfo_exists():
             return self.settings_win.lift()
         w = self.settings_win = self.dialog("إعدادات SkyHand")
-
-        def label(text, fg=MUTED, size=10, pady=(8, 2)):
-            tk.Label(w, text=text, bg=BG, fg=fg, font=(FONT, size), justify="right").pack(anchor="e", pady=pady)
-
         head = tk.Frame(w, bg=BG)
         head.pack(fill="x")
-        w.logo = ImageTk.PhotoImage(art.app_icon(52))
+        w.logo = ImageTk.PhotoImage(art.app_icon(48))
         tk.Label(head, image=w.logo, bg=BG).pack(side="right")
         tk.Label(head, text="SkyHand", bg=BG, fg=INK, font=(FONT, 18, "bold")).pack(side="right", padx=10)
-        label(rtl("اكبس على المؤشر: تشغيل وإيقاف  •  كبسة يمين: القائمة\n"
-                  "Ctrl+Space: احكي أو اكتب  •  Esc: وقف اللي بعمله\n"
-                  "Ctrl+Alt+Space: كتم المايك  •  Ctrl+Alt+X: إيقاف"), MUTED, 10, (4, 4))
-        fields = {}
-        for key, text in (("key", "مفتاح Gemini"), ("name", "اسم المساعد")):
-            label(text)
+        w.preview = tk.Label(head, bg=BG)
+        w.preview.pack(side="left")
+        columns = tk.Frame(w, bg=BG)
+        columns.pack(fill="both")
+        right, left = (tk.Frame(columns, bg=BG) for _ in range(2))
+        right.pack(side="right", anchor="n", padx=(16, 0))
+        left.pack(side="right", anchor="n")
+        fields, checks = {}, {}
+
+        def title(col, text):
+            tk.Label(col, text=text, bg=BG, fg=ACCENT, font=(FONT, 12, "bold")).pack(anchor="e", pady=(10, 2))
+
+        def row(col, key, text, choices):
+            line = tk.Frame(col, bg=BG)
+            line.pack(fill="x", pady=1)
+            tk.Label(line, text=text, bg=BG, fg=MUTED, font=(FONT, 10)).pack(side="right")
             var = fields[key] = tk.StringVar(value=self.cfg[key])
-            tk.Entry(w, textvariable=var, width=42, show="•" if key == "key" else "", bg=SOFT, fg=INK,
-                     insertbackground=INK, relief="flat", font=(FONT, 11)).pack(fill="x", ipady=5)
-        pair = tk.Frame(w, bg=BG)
-        pair.pack(fill="x", pady=(8, 2))
-        for key, text, choices in (("voice", "الصوت", VOICES), ("speed", "سرعة المؤشر", list(live.SPEEDS))):
-            col = tk.Frame(pair, bg=BG)
-            col.pack(side="right", expand=True, fill="x", padx=3)
+            self.menu(line, var, choices).pack(side="left")
+
+        def check(col, key, text, value=None):
+            var = checks[key] = tk.BooleanVar(value=self.cfg[key] if value is None else value)
+            tk.Checkbutton(col, text=text, variable=var, bg=BG, fg=INK, activebackground=BG, activeforeground=INK,
+                           selectcolor=SOFT, font=(FONT, 10)).pack(anchor="e")
+
+        def entry(col, key, text):
             tk.Label(col, text=text, bg=BG, fg=MUTED, font=(FONT, 10)).pack(anchor="e")
             var = fields[key] = tk.StringVar(value=self.cfg[key])
-            menu = tk.OptionMenu(col, var, *choices)
-            menu.config(bg=SOFT, fg=INK, activebackground=LINE, activeforeground=INK, relief="flat",
-                        highlightthickness=0, font=(FONT, 11))
-            menu.pack(fill="x")
-        checks = {}
-        for key, text in (("headphones", "لابس سماعات (أسرع بالمقاطعة)"), ("barge", "قاطعه وهو بيحكي"),
-                          ("follow", "المؤشر يمشي مع الماوس"), ("wake", "لا ترد إلا لما أناديك باسمك (تجريبي)")):
-            var = checks[key] = tk.BooleanVar(value=self.cfg[key])
-            tk.Checkbutton(w, text=text, variable=var, bg=BG, fg=INK, activebackground=BG, activeforeground=INK,
-                           selectcolor=BG, font=(FONT, 10)).pack(anchor="e", pady=1)
+            tk.Entry(col, textvariable=var, width=34, show="•" if key == "key" else "", bg=SOFT, fg=INK,
+                     insertbackground=INK, relief="flat", font=(FONT, 11)).pack(fill="x", ipady=5)
+
+        title(right, "✦ المؤشر")
+        row(right, "pointer", "الشكل", theme.POINTERS)
+        row(right, "pointer_color", "اللون", theme.COLORS)
+        row(right, "size", "الحجم", list(theme.SIZES))
+        row(right, "opacity", "الشفافية", list(theme.OPACITY))
+        row(right, "speed", "السرعة", list(live.SPEEDS))
+        check(right, "halo", "هالة ودوائر حواليه")
+        check(right, "follow", "المؤشر يمشي مع الماوس")
+        title(right, "🎨 الشكل")
+        row(right, "theme", "لون التطبيق", theme.COLORS)
+        row(right, "font", "خط المحادثة", list(FONTS))
+        frozen = getattr(sys, "frozen", False)
+        if frozen:
+            check(right, "startup", "يشتغل مع تشغيل الويندوز", starts_with_windows())
+
+        title(left, "🔑 الاتصال")
+        entry(left, "key", "مفتاح Gemini")
+        entry(left, "name", "اسم المساعد")
+        title(left, "🔊 الصوت والمحادثة")
+        row(left, "voice", "الصوت", theme.VOICES)
+        row(left, "dialect", "اللهجة", list(theme.DIALECTS))
+        row(left, "length", "طول الرد", list(theme.LENGTHS))
+        row(left, "tone", "الأسلوب", list(theme.TONES))
+        check(left, "headphones", "لابس سماعات (أسرع بالمقاطعة)")
+        check(left, "barge", "قاطعه وهو بيحكي")
+        check(left, "wake", "لا ترد إلا لما أناديك باسمك (تجريبي)")
+        check(left, "web", "المحادثة تبحث بجوجل")
+
+        def preview(*_):
+            size = theme.SIZES[fields["size"].get()]
+            frame = art.cursor_frame(size, 0.4, "listening", 2, None, theme.POINTERS.index(fields["pointer"].get()),
+                                     fields["pointer_color"].get(), checks["halo"].get())
+            w.preview_image = ImageTk.PhotoImage(frame)
+            w.preview.config(image=w.preview_image)
+
+        for var in (fields["pointer"], fields["pointer_color"], fields["size"], checks["halo"]):
+            var.trace_add("write", preview)
+        preview()
 
         def clear():
             self.cfg["memory"] = []
@@ -371,22 +589,34 @@ class App:
             self.pointer.say(self.cfg["name"], "مسحت الذاكرة", 2.5)
 
         def apply():
+            before = [self.cfg[k] for k in ("key", "name", "voice", "dialect", "length", "tone", "wake")]
             for k, var in fields.items():
                 self.cfg[k] = var.get().strip() or self.cfg[k]
             for k, var in checks.items():
-                self.cfg[k] = var.get()
+                if k == "startup":
+                    starts_with_windows(var.get())
+                else:
+                    self.cfg[k] = var.get()
             self.pointer.follow = self.cfg["follow"]
             self.pointer.speed = live.SPEEDS[self.cfg["speed"]][0]
+            self.pointer.dress(self.cfg)
+            recolor(self.cfg["theme"])
             save(self.cfg)
             w.destroy()
-            if self.cfg["key"]:
+            if self.chat_win and self.chat_win.winfo_exists():
+                self.chat_win.destroy()
+                self.show_chat()
+            # a new look must not cut the call; a new voice or key has to
+            changed = before != [self.cfg[k] for k in ("key", "name", "voice", "dialect", "length", "tone", "wake")]
+            if self.cfg["key"] and (changed or not self.session):
                 self.stop()
                 self.start()
 
-        row = tk.Frame(w, bg=BG)
-        row.pack(fill="x", pady=(14, 0))
-        button(row, "حفظ وتشغيل", apply, BROWN, BG).pack(side="right")
-        button(row, "امسح الذاكرة", clear).pack(side="left")
+        foot = tk.Frame(w, bg=BG)
+        foot.pack(fill="x", pady=(14, 0))
+        button(foot, "حفظ", apply, ACCENT, ON_ACCENT).pack(side="right")
+        button(foot, "امسح الذاكرة", clear).pack(side="left")
+        tk.Label(foot, text=rtl("المطوّر: ريان  •  الإصدار 2.0"), bg=BG, fg=MUTED, font=(FONT, 9)).pack()
         self.place(w)
         w.focus_force()
 
@@ -466,6 +696,22 @@ def selftest(folder):
         check("history window opens", bool(app.log_win and app.log_win.winfo_exists()))
         shot("7-log")
         app.log_win.destroy()
+        app.cfg.update(theme="بنفسجي", pointer="سهم أسود", pointer_color="بنفسجي", size="كبير", key="x")
+        recolor(app.cfg["theme"])
+        pointer.dress(app.cfg)
+        app.cfg["chat"] = [{"who": "me", "text": "ليش السيارة بتسخن؟"},
+                           {"who": "ai", "text": "أكثر إشي: نقص مي الرديتر، أو المروحة ما بتشتغل. افحص المي والسيارة باردة."}]
+        app.show_chat()
+        pump(1.0)
+        check("chat window opens", bool(app.chat_win and app.chat_win.winfo_exists()))
+        shot("8-chat")
+        app.chat_win.destroy()
+        app.settings()
+        pump(1.0)
+        shot("9-settings-purple")
+        app.settings_win.destroy()
+        check("new pointer look is applied", pointer.size == int(104 * pointer.scale) and pointer.style == 4)
+        app.cfg["key"] = ""
         app.type_box()
         pump(1.0)
         shot("4-type")
