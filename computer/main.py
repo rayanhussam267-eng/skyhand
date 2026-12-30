@@ -623,7 +623,7 @@ class App:
         foot.pack(fill="x", pady=(14, 0))
         button(foot, "حفظ", apply, ACCENT, ON_ACCENT).pack(side="right")
         button(foot, "امسح الذاكرة", clear).pack(side="left")
-        tk.Label(foot, text=rtl("المطوّر: ريان  •  الإصدار 2.3"), bg=BG, fg=MUTED, font=(FONT, 9)).pack()
+        tk.Label(foot, text=rtl("المطوّر: ريان  •  الإصدار 2.4"), bg=BG, fg=MUTED, font=(FONT, 9)).pack()
         self.place(w)
         w.focus_force()
 
@@ -662,6 +662,9 @@ def selftest(folder):
 
         sounddevice.get_portaudio_version()
         check("audio library", True)
+        lines = live.screen_elements()
+        report.append("elements: " + " | ".join(lines[:12]))
+        check("windows lists clickable elements with positions", len(lines) > 0)
         pump(1.0)
         click_pointer()
         check("click opens settings without a key", bool(app.settings_win and app.settings_win.winfo_exists()))
