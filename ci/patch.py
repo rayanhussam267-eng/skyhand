@@ -8,8 +8,14 @@ hook = '''    registerReceiver(object : android.content.BroadcastReceiver() {
         i.getStringExtra("find")?.let { t -> Thread {
           android.util.Log.i("SMOKE", "find [$t] -> " + find(t) + " | " + screen().getString("text").lineSequence().first())
         }.start() }
+        i.getStringExtra("say")?.let { t -> android.util.Log.i("SMOKE", "> $t (offline=" + offline() + ")"); start(t) }
+        if (i.hasExtra("mic")) { live = true; misses = 0; listen() }
         if (i.hasExtra("style")) prefs.edit().putInt("cursorStyle", i.getIntExtra("style", 0)).putInt("round", i.getIntExtra("round", 30)).apply()
       }
     }, android.content.IntentFilter("smoke"), android.content.Context.RECEIVER_EXPORTED)
 '''
-open(p, "w", encoding="utf-8").write(s.replace(anchor, anchor + hook))
+import re
+s = s.replace(anchor, anchor + hook)
+s, n = re.subn(r'(private fun show\((\w+): String\)[^{\n]*\{)', r'\1\n    android.util.Log.i("SMOKE", "show: $\2")', s)
+assert n == 1, "show() not found"
+open(p, "w", encoding="utf-8").write(s)
