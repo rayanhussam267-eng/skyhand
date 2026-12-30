@@ -1,0 +1,16 @@
+ok   audio library
+elements: C:\ProgramData\GitHub\HostedComputeAgent\hosted-co (تبويب) 172,66 | Close Tab (زر) 269,66 | New Tab (زر) 326,66 |  (زر) 310,66 | More Options (زر) 341,66 | System (خيار) 36,58 | Minimize (زر) 916,54 | Maximize (زر) 961,54 | Start (زر) 301,968 | Search (زر) 433,968 | Task View (زر) 564,968 | File Explorer pinned (زر) 607,968
+ok   windows lists clickable elements with positions
+ok   click opens settings without a key
+ok   highlight frame is drawn
+ok   pointer flies to the click target
+ok   click passes through while the assistant acts
+ok   click stops the assistant
+ok   history window opens
+ok   chat window opens
+ok   new pointer look is applied
+ok   the pointer leaves a trail while it moves
+ok   right click opens the menu
+ok   menu closes
+ok   confirm answers no
+ok   no drawing errors 
