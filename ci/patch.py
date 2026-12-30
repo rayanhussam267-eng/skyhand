@@ -18,4 +18,11 @@ import re
 s = s.replace(anchor, anchor + hook)
 s, n = re.subn(r'(private fun show\((\w+): String\)[^{\n]*\{)', r'\1\n    android.util.Log.i("SMOKE", "show: $\2")\n', s)
 assert n == 1, "show() not found"
+def log(at, msg):
+    global s
+    assert s.count(at) == 1, at
+    s = s.replace(at, at + '\n android.util.Log.i("SMOKE", "' + msg + '")\n')
+log('override fun onError(e: Int) {', 'rec error $e live=$live misses=$misses ready=$ready')
+log('if (!ready && offline()) {', 'watchdog noOnDevice=$noOnDevice')
+log('closeSession()\n    rec?.destroy()', 'recognizer path off=$off')
 open(p, "w", encoding="utf-8").write(s)

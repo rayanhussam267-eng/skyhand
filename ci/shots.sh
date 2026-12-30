@@ -19,21 +19,6 @@ adb shell settings put secure accessibility_enabled 1
 adb shell input keyevent HOME; sleep 8
 adb shell cmd connectivity airplane-mode enable; sleep 6
 say() { send --es say "'$2'"; shot $1 ${3:-4}; }
-say c01 "افتح الاعدادات"
-say c02 "اكبس على Network" 7
-say c03 "ارجع"
-say c04 "دور على About emulated device" 20
-say c05 "قديش البطارية"
-say c06 "شغل الواي فاي"
-say c07 "رن على امي" 6
-say c08 "الرئيسية"
-say c09 "رن على خالد"
-adb shell input keyevent HOME
-say c10 "تايمر دقيقتين" 6
-say c11 "منبه عالسبعة ونص" 6
-say c12 "احكيلي نكتة"
-say c13 "علي الصوت"
-say c14 "افتح chrome وبعدين ارجع" 8
 adb shell input keyevent HOME
 send --ez mic true; shot c15mic 30
 adb logcat -d -s SMOKE > out/find.txt
