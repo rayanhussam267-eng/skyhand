@@ -1,0 +1,13 @@
+name: probe
+on: { push: { branches: [probe] } }
+permissions: { contents: write }
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q sherpa-onnx soundfile numpy && mkdir out && python probe.py 2>&1 | tee out/log.txt
+      - if: always()
+        run: |
+          cd out && git init -q && git add . && git -c user.name=ci -c user.email=ci@x commit -qm probe
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/probe-out
