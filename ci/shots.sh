@@ -35,7 +35,7 @@ say c12 "احكيلي نكتة"
 say c13 "علي الصوت"
 say c14 "افتح chrome وبعدين ارجع" 8
 adb shell input keyevent HOME
-send --ez mic true; shot c15mic 10
+send --ez mic true; shot c15mic 30
 adb logcat -d -s SMOKE > out/find.txt
 adb shell dumpsys alarm | grep -iE "deskclock" | head -20 > out/alarm.txt
 adb shell pidof $P > out/state.txt
