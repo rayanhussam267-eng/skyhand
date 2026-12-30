@@ -19,6 +19,8 @@ def _mix(a, b, k):
 
 
 def _rounded(points, r, steps=10):
+    if r <= 0:
+        return list(points)
     out, n = [], len(points)
     for i, v in enumerate(points):
         ends = []
@@ -77,6 +79,16 @@ def _ring(size, sweep, dim):
 CLASSIC = [(8, 6), (8, 39), (16, 32), (21, 43), (28, 40), (23, 29.5), (34, 29)]
 WING = [(8, 6), (27, 11), (44, 22), (33, 24), (29, 29), (25, 34), (21, 44), (13, 28)]
 SOFT = [(8, 6), (39, 17), (38, 27), (27, 38), (17, 39)]
+# pointer styles from 10 up, in theme.POINTERS order: points, fill, edge (same numbers as the phone app)
+EXTRA = [
+    ([(8, 6), (31, 14), (44, 44), (14, 31)], CYAN, (255, 255, 255)),                                  # diamond
+    ([(8, 6), (45, 22), (22, 45)], (11, 11, 15), (255, 255, 255)),                                    # triangle
+    ([(8, 6), (45, 23), (26, 26), (23, 45)], INDIGO, (255, 255, 255)),                                # dart
+    ([(8, 6), (34, 9), (43, 28), (28, 43), (9, 34)], (16, 185, 129), (255, 255, 255)),                # shield
+    ([(8, 6), (31, 17), (25, 22), (45, 45), (16, 28), (23, 24)], (245, 158, 11), (255, 255, 255)),    # bolt
+    ([(8, 6), (20.7, 11.3), (31.2, 2.3), (30.2, 16.1), (41.9, 23.3), (28.5, 26.5), (25.3, 39.9), (18.1, 28.2),
+      (4.3, 29.2), (13.3, 18.7)], (250, 204, 21), (15, 23, 42)),                                      # star
+]
 
 
 def _ramp(size, stops):
@@ -114,32 +126,35 @@ def _body(size, style, asleep, roundness=30):
 
     white, dark = (255, 255, 255), (15, 23, 42)
     if style == 1:                                  # precise laser
-        shape([(8, 6), (31, 20), (24, 25), (19, 32)], [white, CYAN], dark, 1.4)
+        shape(_rounded([(8, 6), (31, 20), (24, 25), (19, 32)], roundness * 0.05), [white, CYAN], dark, 1.4)
         d = ImageDraw.Draw(im)
         d.ellipse((*P((-0.5, -2.5)), *P((17.5, 15.5))), outline=CYAN + (235,), width=int(1.5 * u))
     elif style == 2:
-        shape(_rounded(WING, 3), [white, CYAN, (168, 85, 247)], white)
+        shape(_rounded(WING, roundness * 0.1), [white, CYAN, (168, 85, 247)], white)
     elif style == 3:
-        shape(CLASSIC, white, dark, 2.2)
+        shape(_rounded(CLASSIC, roundness * 0.08), white, dark, 2.2)
     elif style == 4:
-        shape(CLASSIC, (11, 11, 15), white, 2.2)
+        shape(_rounded(CLASSIC, roundness * 0.08), (11, 11, 15), white, 2.2)
     elif style == 5:
-        shape(CLASSIC, CYAN, white, 2.2)
+        shape(_rounded(CLASSIC, roundness * 0.08), CYAN, white, 2.2)
     elif style == 6:                                # comet
         d.line((*P((8, 6)), *P((28, 28))), fill=ICE + (255,), width=int(5 * u))
         d.ellipse((*P((21, 21)), *P((39, 39))), fill=CYAN + (255,), outline=white, width=int(1.4 * u))
         d.ellipse((*P((24.5, 24.5)), *P((31.5, 31.5))), fill=WHITE)
     elif style == 7:
-        shape(_rounded(SOFT, 9), VIOLET, white, 2.2)
+        shape(_rounded(SOFT, roundness * 0.3), VIOLET, white, 2.2)
     elif style == 8:                                # black, with a face
-        shape(_rounded([(8, 6), (45, 21), (29, 29), (22, 45)], 6), (11, 11, 15), white, 2.2)
+        shape(_rounded([(8, 6), (45, 21), (29, 29), (22, 45)], roundness * 0.18), (11, 11, 15), white, 2.2)
         d = ImageDraw.Draw(im)
         for ex, ey in ((19, 18), (27, 21)):
             d.ellipse((*P((ex - 3.4, ey - 3.4)), *P((ex + 3.4, ey + 3.4))), fill=WHITE)
             d.ellipse((*P((ex - 1, ey - 1)), *P((ex + 2.2, ey + 2.2))), fill=(11, 11, 15, 255))
         d.arc((*P((17, 20)), *P((26, 29))), 40, 140, fill=WHITE, width=int(1.6 * u))
     elif style == 9:                                # black and small, tip in the same place
-        shape([((x - 8) * 0.65 + 8, (y - 6) * 0.65 + 6) for x, y in CLASSIC], (11, 11, 15), white, 1.6)
+        shape([((x - 8) * 0.65 + 8, (y - 6) * 0.65 + 6) for x, y in _rounded(CLASSIC, roundness * 0.08)], (11, 11, 15), white, 1.6)
+    elif style >= 10:
+        points, fill, edge = EXTRA[style - 10]
+        shape(_rounded(points, roundness * 0.09), fill, edge, 2.2)
     else:                                           # crystal
         body = [P(p) for p in _rounded([(8, 6), (43.5, 21), (28.5, 27.5), (22.5, 43)], roundness * 0.09)]
         shape(_rounded([(8, 6), (43.5, 21), (28.5, 27.5), (22.5, 43)], roundness * 0.09), [white, ICE, INDIGO], white)

@@ -6,5 +6,5 @@ assert chat.pick_model("تلقائي", "مرحبا", False) == theme.FAST
 assert chat.pick_model("تلقائي", "ليش السيارة بتسخن؟", False) == theme.SMART
 assert chat.pick_model("سريع", "ليش", True) == theme.FAST
 assert theme.shift((255, 255, 255), "وردي") >= (250, 250, 250)
-assert "ريان" in chat.persona({"name": "سكاي"})
+assert "ريان حسام" in chat.persona({"name": "سكاي"})
 print("ok")

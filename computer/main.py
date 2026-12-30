@@ -551,7 +551,7 @@ class App:
         row(right, "opacity", "الشفافية", list(theme.OPACITY))
         row(right, "speed", "السرعة", list(live.SPEEDS))
         check(right, "halo", "هالة ودوائر حواليه")
-        tk.Label(right, text=rtl("حدّة زوايا الكريستالي (يمين = أنعم)"), bg=BG, fg=MUTED, font=(FONT, 10)).pack(anchor="e")
+        tk.Label(right, text=rtl("حدّة زوايا المؤشر (يمين = أنعم)"), bg=BG, fg=MUTED, font=(FONT, 10)).pack(anchor="e")
         fields["round"] = tk.IntVar(value=self.cfg["round"])
         tk.Scale(right, variable=fields["round"], from_=0, to=100, orient="horizontal", showvalue=False, bg=ACCENT,
                  troughcolor=SOFT, highlightthickness=0, bd=0, length=170).pack(anchor="e")
@@ -623,7 +623,7 @@ class App:
         foot.pack(fill="x", pady=(14, 0))
         button(foot, "حفظ", apply, ACCENT, ON_ACCENT).pack(side="right")
         button(foot, "امسح الذاكرة", clear).pack(side="left")
-        tk.Label(foot, text=rtl("المطوّر: ريان  •  الإصدار 2.4"), bg=BG, fg=MUTED, font=(FONT, 9)).pack()
+        tk.Label(foot, text=rtl("المطوّر: ريان حسام  •  الإصدار 2.5"), bg=BG, fg=MUTED, font=(FONT, 9)).pack()
         self.place(w)
         w.focus_force()
 
