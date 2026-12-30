@@ -16,6 +16,6 @@ hook = '''    registerReceiver(object : android.content.BroadcastReceiver() {
 '''
 import re
 s = s.replace(anchor, anchor + hook)
-s, n = re.subn(r'(private fun show\((\w+): String\)[^{\n]*\{)', r'\1\n    android.util.Log.i("SMOKE", "show: $\2")', s)
+s, n = re.subn(r'(private fun show\((\w+): String\)[^{\n]*\{)', r'\1\n    android.util.Log.i("SMOKE", "show: $\2")\n', s)
 assert n == 1, "show() not found"
 open(p, "w", encoding="utf-8").write(s)
