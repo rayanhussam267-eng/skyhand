@@ -17,8 +17,6 @@ adb shell input swipe 500 1900 500 500 300; shot a3settings
 adb shell settings put secure enabled_accessibility_services $P/$P.AgentService
 adb shell settings put secure accessibility_enabled 1
 adb shell input keyevent HOME; sleep 8
-send --ez pack true
-for i in $(seq 1 40); do sleep 10; send --ez packq true; sleep 1; adb logcat -d -s SMOKE | tail -1 | grep -q "ready=true" && break; done
 adb shell cmd connectivity airplane-mode enable; adb shell svc wifi disable; adb shell svc data disable; sleep 8
 say() { send --es say "'$2'"; shot $1 ${3:-4}; }
 adb shell input keyevent HOME

@@ -28,3 +28,6 @@ log('override fun onError(e: Int) {', 'rec error $e live=$live misses=$misses re
 log('if (!ready && offline()) {', 'watchdog noOnDevice=$noOnDevice')
 log('closeSession()\n    rec?.destroy()', 'recognizer path off=$off')
 open(p, "w", encoding="utf-8").write(s)
+
+g = open("app/app/build.gradle", encoding="utf-8").read()
+open("app/app/build.gradle", "w", encoding="utf-8").write(g.replace("'armeabi-v7a' }", "'armeabi-v7a', 'x86_64' }"))
