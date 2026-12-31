@@ -1,0 +1,11 @@
+--------- beginning of main
+12-31 20:34:04.748  3601  3601 I SMOKE   : show: أهلاً، أنا سكاي
+12-31 20:34:27.720  3601  3601 I SMOKE   : recognizer path off=true
+12-31 20:34:28.151  3601  3601 I SMOKE   : rec error 12 live=true misses=0 ready=false
+12-31 20:34:28.408  3601  3601 I SMOKE   : recognizer path off=true
+12-31 20:34:28.937  3601  3601 I SMOKE   : show: عم بسمعك... 🎙️
+12-31 20:34:29.173  3601  3601 I SMOKE   : rec error 12 live=true misses=0 ready=true
+12-31 20:34:29.372  3601  3601 I SMOKE   : show: الصوت بدون نت بدو حزمة العربي. اكتبلي هون
+12-31 20:35:32.004  3601  3601 I SMOKE   : > كم البطارية (offline=true)
+12-31 20:35:32.110  3601  3601 I SMOKE   : show: عم بفكر... 💭
+12-31 20:35:32.133  3601  3601 I SMOKE   : show: البطارية 100 بالمية
