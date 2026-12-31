@@ -1,0 +1,191 @@
+sherpa-onnx (2.0.4)
+Available versions: 2.0.4, 2.0.3, 2.0.2, 2.0.1, 2.0.0, 1.13.8, 1.13.7, 1.13.6, 1.13.5, 1.13.4, 1.13.3, 1.13.2, 1.13.1, 1.13.0, 1.12.40, 1.12.39, 1.12.38, 1.12.37, 1.12.36, 1.12.35, 1.12.34, 1.12.33, 1.12.32, 1.12.31, 1.12.30, 1.12.29, 1.12.28, 1.12.27, 1.12.26, 1.10.46, 1.10.45, 1.8.11
+TTS FAIL 2.0.4
+TTS FAIL 2.0.3
+TTS FAIL 2.0.2
+TTS FAIL 2.0.1
+TTS FAIL 2.0.0
+TTS OK 1.13.8
+/project/sherpa-onnx/csrc/offline-stream.cc:AcceptWaveformImpl:142 Creating a resampler:
+   in_sample_rate: 22050
+   output_sample_rate: 16000
+
+/project/sherpa-onnx/csrc/offline-stream.cc:AcceptWaveformImpl:142 Creating a resampler:
+   in_sample_rate: 22050
+   output_sample_rate: 16000
+
+/project/sherpa-onnx/csrc/offline-stream.cc:AcceptWaveformImpl:142 Creating a resampler:
+   in_sample_rate: 22050
+   output_sample_rate: 16000
+
+/project/sherpa-onnx/csrc/offline-stream.cc:AcceptWaveformImpl:142 Creating a resampler:
+   in_sample_rate: 22050
+   output_sample_rate: 16000
+
+/project/sherpa-onnx/csrc/offline-stream.cc:AcceptWaveformImpl:142 Creating a resampler:
+   in_sample_rate: 22050
+   output_sample_rate: 16000
+
+/project/sherpa-onnx/csrc/offline-stream.cc:AcceptWaveformImpl:142 Creating a resampler:
+   in_sample_rate: 22050
+   output_sample_rate: 16000
+
+/project/sherpa-onnx/csrc/offline-stream.cc:AcceptWaveformImpl:142 Creating a resampler:
+   in_sample_rate: 22050
+   output_sample_rate: 16000
+
+/project/sherpa-onnx/csrc/offline-stream.cc:AcceptWaveformImpl:142 Creating a resampler:
+   in_sample_rate: 22050
+   output_sample_rate: 16000
+
+/project/sherpa-onnx/csrc/offline-stream.cc:AcceptWaveformImpl:142 Creating a resampler:
+   in_sample_rate: 22050
+   output_sample_rate: 16000
+
+/project/sherpa-onnx/csrc/offline-stream.cc:AcceptWaveformImpl:142 Creating a resampler:
+   in_sample_rate: 22050
+   output_sample_rate: 16000
+
+/project/sherpa-onnx/csrc/offline-stream.cc:AcceptWaveformImpl:142 Creating a resampler:
+   in_sample_rate: 22050
+   output_sample_rate: 16000
+
+/project/sherpa-onnx/csrc/offline-stream.cc:AcceptWaveformImpl:142 Creating a resampler:
+   in_sample_rate: 22050
+   output_sample_rate: 16000
+
+/project/sherpa-onnx/csrc/offline-stream.cc:AcceptWaveformImpl:142 Creating a resampler:
+   in_sample_rate: 22050
+   output_sample_rate: 16000
+
+/project/sherpa-onnx/csrc/offline-stream.cc:AcceptWaveformImpl:142 Creating a resampler:
+   in_sample_rate: 22050
+   output_sample_rate: 16000
+
+/project/sherpa-onnx/csrc/offline-stream.cc:AcceptWaveformImpl:142 Creating a resampler:
+   in_sample_rate: 22050
+   output_sample_rate: 16000
+
+/project/sherpa-onnx/csrc/offline-stream.cc:AcceptWaveformImpl:142 Creating a resampler:
+   in_sample_rate: 22050
+   output_sample_rate: 16000
+
+/project/sherpa-onnx/csrc/offline-stream.cc:AcceptWaveformImpl:142 Creating a resampler:
+   in_sample_rate: 22050
+   output_sample_rate: 16000
+
+/project/sherpa-onnx/csrc/offline-stream.cc:AcceptWaveformImpl:142 Creating a resampler:
+   in_sample_rate: 22050
+   output_sample_rate: 16000
+
+/project/sherpa-onnx/csrc/offline-stream.cc:AcceptWaveformImpl:142 Creating a resampler:
+   in_sample_rate: 22050
+   output_sample_rate: 16000
+
+/project/sherpa-onnx/csrc/offline-stream.cc:AcceptWaveformImpl:142 Creating a resampler:
+   in_sample_rate: 22050
+   output_sample_rate: 16000
+
+/project/sherpa-onnx/csrc/offline-stream.cc:AcceptWaveformImpl:142 Creating a resampler:
+   in_sample_rate: 22050
+   output_sample_rate: 16000
+
+/project/sherpa-onnx/csrc/offline-stream.cc:AcceptWaveformImpl:142 Creating a resampler:
+   in_sample_rate: 22050
+   output_sample_rate: 16000
+
+/project/sherpa-onnx/csrc/offline-stream.cc:AcceptWaveformImpl:142 Creating a resampler:
+   in_sample_rate: 22050
+   output_sample_rate: 16000
+
+/project/sherpa-onnx/csrc/offline-stream.cc:AcceptWaveformImpl:142 Creating a resampler:
+   in_sample_rate: 22050
+   output_sample_rate: 16000
+
+/project/sherpa-onnx/csrc/offline-stream.cc:AcceptWaveformImpl:142 Creating a resampler:
+   in_sample_rate: 22050
+   output_sample_rate: 16000
+
+/project/sherpa-onnx/csrc/offline-stream.cc:AcceptWaveformImpl:142 Creating a resampler:
+   in_sample_rate: 22050
+   output_sample_rate: 16000
+
+/project/sherpa-onnx/csrc/offline-stream.cc:AcceptWaveformImpl:142 Creating a resampler:
+   in_sample_rate: 22050
+   output_sample_rate: 16000
+
+/project/sherpa-onnx/csrc/offline-stream.cc:AcceptWaveformImpl:142 Creating a resampler:
+   in_sample_rate: 22050
+   output_sample_rate: 16000
+
+/project/sherpa-onnx/csrc/offline-stream.cc:AcceptWaveformImpl:142 Creating a resampler:
+   in_sample_rate: 22050
+   output_sample_rate: 16000
+
+/project/sherpa-onnx/csrc/offline-stream.cc:AcceptWaveformImpl:142 Creating a resampler:
+   in_sample_rate: 22050
+   output_sample_rate: 16000
+
+VERSION 1.13.8
+AAR [('sherpa-onnx-1.13.8-rknn.aar', 26598297), ('sherpa-onnx-1.13.8.aar', 50129134), ('sherpa-onnx-static-link-onnxruntime-1.13.8.aar', 38691998)]
+vits-piper-ar_JO-kareem-medium.tar.bz2 67177830
+    vits-piper-ar_JO-kareem-medium/MODEL_CARD 283
+    vits-piper-ar_JO-kareem-medium/ar_JO-kareem-medium.onnx 63149190
+    vits-piper-ar_JO-kareem-medium/ar_JO-kareem-medium.onnx.json 5024
+    vits-piper-ar_JO-kareem-medium/espeak-ng-data 4096
+    vits-piper-ar_JO-kareem-medium/tokens.txt 954
+csukuangfj/vits-piper-ar_JO-kareem-medium [('espeak-ng-data', 0), ('.gitattributes', 1608), ('MODEL_CARD', 283), ('ar_JO-kareem-medium.onnx', 63201421), ('ar_JO-kareem-medium.onnx.json', 5024), ('tokens.txt', 954), ('vits-piper-ar_JO.py', 1864), ('vits-piper-ar_JO.sh', 730)]
+mah92/sherpa-onnx-nemo-ctc-ar-fastconformer-hybrid-large-pcd-v1.0-non-streaming-2024-12-25 [('test_wavs', 0), ('.gitattributes', 1675), ('README.md', 2540), ('convert.py', 2306), ('model.onnx', 458160971), ('quantize.py', 887), ('test.py', 3153), ('tokens.txt', 12858)]
+sherpa-onnx-moonshine-base-ar-quantized-2026-02-27.tar.bz2 119143068
+    sherpa-onnx-moonshine-base-ar-quantized-2026-02-27/LICENSE 13344
+    sherpa-onnx-moonshine-base-ar-quantized-2026-02-27/decoder_model_merged.ort 109424552
+    sherpa-onnx-moonshine-base-ar-quantized-2026-02-27/encoder_model.ort 31326824
+    sherpa-onnx-moonshine-base-ar-quantized-2026-02-27/test_wavs 4096
+    sherpa-onnx-moonshine-base-ar-quantized-2026-02-27/tokens.txt 549350
+===== moonshine-base
+  افتح واتساب            -> أفْتُرْ سَامْ .                0.07s
+  شغل الفلاش             -> شَغَلَ الْفُلَاشَةُ .          0.10s
+  علي الصوت              -> عَلِي الصَّبْرِ                0.08s
+  قديش البطارية          -> ‫"قديش البطارية"               0.10s
+  رن على أمي             -> غَنَّ عَلَى أُمِّي .           0.10s
+  افتح الإعدادات         -> قَفْت الْإِعْدَادَ             0.10s
+  ارجع                   -> اجل                            0.04s
+  منبه عالسبعة           -> منبه عزبة                      0.08s
+  افتح يوتيوب            -> استريح يا رب                   0.07s
+  طفي الضو               -> في الضرب                       0.05s
+sherpa-onnx-whisper-base.tar.bz2 207557382
+    sherpa-onnx-whisper-base/base-decoder.int8.onnx 130672026
+    sherpa-onnx-whisper-base/base-decoder.onnx 196548998
+    sherpa-onnx-whisper-base/base-encoder.int8.onnx 29120534
+    sherpa-onnx-whisper-base/base-encoder.onnx 95087154
+    sherpa-onnx-whisper-base/base-tokens.txt 816730
+    sherpa-onnx-whisper-base/test_wavs 4096
+===== whisper-base
+  افتح واتساب            -> أفضل أفضل                      0.22s
+  شغل الفلاش             -> شرل الفلاش                     0.18s
+  علي الصوت              -> الى                            0.12s
+  قديش البطارية          -> قدش البطارية                   0.20s
+  رن على أمي             -> برن على أمي                    0.20s
+  افتح الإعدادات         -> تفتق الأعدادة                  0.21s
+  ارجع                   -> نجو                            0.13s
+  منبه عالسبعة           -> من بحزم                        0.17s
+  افتح يوتيوب            -> أكثر                           0.14s
+  طفي الضو               -> فضر                            0.14s
+sherpa-onnx-whisper-small.tar.bz2 639387718
+    sherpa-onnx-whisper-small/small-decoder.int8.onnx 262226114
+    sherpa-onnx-whisper-small/small-decoder.onnx 559127829
+    sherpa-onnx-whisper-small/small-encoder.int8.onnx 112442483
+    sherpa-onnx-whisper-small/small-encoder.onnx 409528992
+    sherpa-onnx-whisper-small/small-tokens.txt 816730
+    sherpa-onnx-whisper-small/test_wavs 4096
+===== whisper-small
+  افتح واتساب            -> أفتح ما قلت                    0.81s
+  شغل الفلاش             -> شرل الفلاش                     0.64s
+  علي الصوت              -> عريصة                          0.51s
+  قديش البطارية          -> خديش البطارية                  0.69s
+  رن على أمي             -> رن على أمي                     0.64s
+  افتح الإعدادات         -> قفت العدادة                    0.69s
+  ارجع                   -> أجل                            0.45s
+  منبه عالسبعة           -> منابه عزبت                     0.73s
+  افتح يوتيوب            -> أستيقظ                         0.57s
+  طفي الضو               -> في دور                         0.47s
