@@ -20,7 +20,7 @@ adb shell input keyevent HOME; sleep 8
 adb shell cmd connectivity airplane-mode enable; sleep 6
 say() { send --es say "'$2'"; shot $1 ${3:-4}; }
 adb shell input keyevent HOME
-send --ez mic true; shot c15mic 30
+send --ez mic true; shot c15mic 75
 adb logcat -d -s SMOKE > out/find.txt
 adb shell dumpsys alarm | grep -iE "deskclock" | head -20 > out/alarm.txt
 adb shell pidof $P > out/state.txt
