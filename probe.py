@@ -5,8 +5,12 @@ def get(url):
     n = url.split("/")[-1]
     urllib.request.urlretrieve(url, n); return n
 def api(u): return json.load(urllib.request.urlopen(u))
-rel = api("https://api.github.com/repos/k2-fsa/sherpa-onnx/releases/latest")
-print("LATEST", rel["tag_name"], [(a["name"], a["size"]) for a in rel["assets"] if a["name"].endswith(".aar")])
+v = sherpa_onnx.__version__.split("+")[0]
+print("VERSION", v)
+try:
+    rel = api("https://api.github.com/repos/k2-fsa/sherpa-onnx/releases/tags/v" + v)
+    print("AAR", [(a["name"], a["size"]) for a in rel["assets"] if a["name"].endswith(".aar")])
+except Exception as e: print("AAR?", e)
 def unpack(url):
     n = get(url); t = tarfile.open(n); top = t.getnames()[0].split("/")[0]; t.extractall(); print(n, os.path.getsize(n))
     for f in sorted(glob.glob(top + "/*")): print("   ", f, os.path.getsize(f))
@@ -37,6 +41,5 @@ def whisper(size):
     d = unpack(R + "asr-models/sherpa-onnx-whisper-%s.tar.bz2" % size)
     return sherpa_onnx.OfflineRecognizer.from_whisper(encoder=glob.glob(d + "/*encoder.int8.onnx")[0], decoder=glob.glob(d + "/*decoder.int8.onnx")[0], tokens=glob.glob(d + "/*tokens.txt")[0], language="ar", num_threads=2)
 attempt("moonshine-base", lambda: moon("base"))
-attempt("moonshine-tiny", lambda: moon("tiny"))
 attempt("whisper-base", lambda: whisper("base"))
 attempt("whisper-small", lambda: whisper("small"))
