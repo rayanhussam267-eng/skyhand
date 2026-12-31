@@ -14,13 +14,19 @@ adb shell monkey -p $P -c android.intent.category.LAUNCHER 1; shot a1main 8
 adb shell input swipe 500 1900 500 900 300; shot a1main2 2
 adb shell am start -n $P/.SettingsActivity; shot a2settings
 adb shell input swipe 500 1900 500 500 300; shot a3settings
+for i in 1 2 3 4 5 6 7 8; do adb shell input swipe 500 2000 500 300 150; sleep 1; done; shot a4bottom 2
+for i in 1 2; do adb shell input swipe 500 700 500 1700 200; sleep 1; done; shot a5cards 2
+adb shell input tap 540 2230; shot a6saved 2
 adb shell settings put secure enabled_accessibility_services $P/$P.AgentService
 adb shell settings put secure accessibility_enabled 1
 adb shell input keyevent HOME; sleep 8
+adb shell am start -n $P/.MainActivity; shot a7mainon 5
+adb shell input keyevent HOME
 adb shell cmd connectivity airplane-mode enable; adb shell svc wifi disable; adb shell svc data disable; sleep 8
 say() { send --es say "'$2'"; shot $1 ${3:-4}; }
 adb shell input keyevent HOME
 send --ez mic true; shot c15mic 60
+say c16batt 'كم البطارية' 4
 adb logcat -d -s SMOKE > out/find.txt
 adb shell dumpsys alarm | grep -iE "deskclock" | head -20 > out/alarm.txt
 adb shell pidof $P > out/state.txt
